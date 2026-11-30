@@ -281,6 +281,9 @@ for (const theme of themes) {
 
         for (const path of formPages()) {
             await page.goto(path);
+            // Sent elsewhere - to sign in, or refused - the page measured would
+            // be another form, one that keeps to the measure on its own.
+            expect(new URL(page.url()).pathname, `${path} was not the page drawn`).toBe(path);
             await drawIn(page, theme, 'light');
             const measure = await measureOf(page);
 
@@ -294,6 +297,9 @@ for (const theme of themes) {
             ).toBeLessThanOrEqual(measure + 0.5);
 
             const widest = await widestFieldIn(page);
+            if (path !== personPath) {
+                expect(widest.width, `no field to measure on ${path} in ${theme}`).toBeGreaterThan(0);
+            }
             expect(
                 widest.width,
                 `${widest.control} on ${path} is ${widest.width}px wide, past the measure of ${measure}px, in ${theme}`,

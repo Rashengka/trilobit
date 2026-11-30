@@ -667,8 +667,12 @@ page it is drawing until the route tells it.
 The administration overrules it on every page, to `full`, in
 `Trilobit\Core\Presentation\Admin\AdminPresenter`: its pages are mostly
 tables of records, and a table in a reading column wraps every cell. The public
-side is left to the reader's setting. `tests/e2e/administration-layout.spec.ts`
-measures both in the same window, in both themes.
+side is left to the reader's setting. A form in the administration, and the
+notices over it, still keep to the theme's reading measure (`l-measure`,
+`--layout-measure`): a field for a rate of tax drawn across the screen is read
+nowhere better than at the width of a line of text.
+`tests/e2e/administration-layout.spec.ts` measures all three in the same window,
+in both themes.
 
 Nothing is written down when a page overrules. The reader's setting is untouched,
 the switch does not offer it on that page - a control that changes nothing there
@@ -930,7 +934,11 @@ of one answer and `c-combobox` - is drawn to one height, the theme's
 `--control-size-text` (the line, its padding and its edge), so a row of a
 filter lines up; a browser would otherwise draw a native select to a height of
 its own. A `select` of several answers and a `textarea` keep the height of
-what they show.
+what they show. Chromium also draws the text of a `select` of one answer a few
+pixels further in than its padding; the theme names that inset
+(`--control-list-inset`), and `assets/base.css` takes it off the padding in
+Chromium alone, so the text of a list starts where the text of every line
+around it does (`tests/e2e/forms.spec.ts` measures it in both engines).
 A required field carries a mark after its label, aria-hidden because a screen
 reader already hears required off the control's own attribute, which a
 generated field carries on its own and a hand-written one only where the
