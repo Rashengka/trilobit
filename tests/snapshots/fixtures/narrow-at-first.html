@@ -1,0 +1,48 @@
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snapshot narrow at first</title>
+<script>
+    // The matrix reads the theme and the mode back off <html>, as the
+    // application draws them there from these two cookies, so that the width
+    // is the only thing about this page it refuses.
+    for (const [name, attribute] of [['trilobit-theme', 'data-theme'], ['trilobit-theme-mode', 'data-theme-mode']]) {
+        const value = document.cookie.split('; ').find((pair) => pair.startsWith(`${name}=`))?.slice(name.length + 1);
+        if (value !== undefined) {
+            document.documentElement.setAttribute(attribute, value);
+        }
+    }
+
+    // Narrow only the first time the page is opened in a tab: the flag is kept
+    // in sessionStorage, which a reload keeps, so the page laid out again by
+    // the matrix is the one that fits.
+    let narrow = false;
+    try {
+        narrow = sessionStorage.getItem('opened') === null;
+        sessionStorage.setItem('opened', '1');
+    } catch (error) {
+    }
+    if (narrow) {
+        document.documentElement.setAttribute('data-narrow', '');
+    }
+</script>
+<style>
+    /*
+     * A page of the snapshot tool's own test (tests/snapshots/tool.test.mjs),
+     * served by tests/snapshots/matrix.spec.ts and never by the application.
+     *
+     * Like narrow-root.html it has no doctype, so in quirks mode its <html>
+     * is 200 pixels wide - but only the first time it is opened in a tab. The
+     * matrix gives the window its size again and opens the page once more,
+     * and the page then fits: the one page the matrix has to picture after
+     * saying it resized the window.
+     */
+    html[data-narrow] { width: 200px; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+</style>
+</head>
+<body>
+<p>A root narrower than its window only the first time it is opened.</p>
+</body>
+</html>
