@@ -12,6 +12,16 @@
 //   - a picture is the page exactly as laid out beside the classic scrollbar,
 //     in both browsers: as wide and as tall as the layout, with its right edge
 //     and its bottom in it (tests/snapshots/fixtures/edges.html);
+//   - every picture says it was taken in a window of its width, with the page
+//     laid out as wide or one scrollbar narrower - in Firefox too, which has a
+//     window of its own to fall back to;
+//   - a page whose layout is of another width than its window, however often
+//     the window is given its size, fails every picture of it and the run,
+//     says the size was given again to no effect, and leaves no picture
+//     (tests/snapshots/fixtures/narrow-root.html);
+//   - a page laid out narrower only when first opened is pictured once the
+//     window is given its size and the page opened again, and says so in the
+//     summary and the index (tests/snapshots/fixtures/narrow-at-first.html);
 //   - --sign-in pictures the administration, says nothing on the way that has
 //     the shape of the password app:account prints, and leaves no session
 //     behind - neither in the checkout nor in a container that outlived it.
@@ -30,7 +40,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 
-import { combinations, fileName } from './matrix.mjs';
+import { combinations, fileName, widthRefusal } from './matrix.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -153,7 +163,16 @@ test('a page that answers leaves every picture of its matrix and an index of the
     // Headless, neither browser draws one unless told to. Read off the PNG,
     // because the picture is the claim - a window can have had a scrollbar
     // while the picture was taken without one.
-    for (const result of results(out)) {
+    // A picture is marked resized exactly when its first layout was refused:
+    // Firefox under Xvfb can still open the window at its own size first, and
+    // the matrix is right to give it its size and say so.
+    const all = results(out);
+    assert.equal(output.match(/^ {2}RESIZED /gm)?.length ?? 0, all.filter((result) => result.resized === true).length, output);
+    for (const result of all) {
+        assert.equal(widthRefusal(path, result.browser, result.width, { window: result.layout.window, layout: result.layout.width }), null);
+        const refusedAtFirst = result.firstLayout !== null
+            && widthRefusal(path, result.browser, result.width, { window: result.firstLayout.window, layout: result.firstLayout.width }) !== null;
+        assert.equal(result.resized, refusedAtFirst, `${result.file} says resized=${result.resized} with a first layout of ${JSON.stringify(result.firstLayout)}`);
         const scrollbar = result.width - pngWidth(join(out, result.file));
         assert.ok(scrollbar > 0, `${result.file} was taken with no scrollbar taking room (${scrollbar})`);
     }
@@ -180,6 +199,58 @@ test('a picture is the page as laid out beside the scrollbar, every edge of it a
         assert.equal(picture.pixel(0, middle), '#00ff00', `${where}: the left edge of the layout is not its first column`);
         assert.equal(picture.pixel(picture.width - 1, middle), '#ff0000', `${where}: the right edge of the layout is not its last column`);
         assert.equal(picture.pixel(Math.floor(picture.width / 2), picture.height - 1), '#0000ff', `${where}: the bottom of the layout is not its last row`);
+    }
+});
+
+test('a page laid out narrower than its window, after the window is given its size again, fails and is not pictured', (t) => {
+    // tests/snapshots/fixtures/narrow-root.html, in quirks mode, where
+    // document.documentElement.clientWidth is the 200 pixels of <html> itself
+    // rather than the width the window lends the page.
+    const path = '/_snapshot-fixtures/narrow-root.html';
+    const { out, status, output } = run('tool-test-narrow-root', '--browser=all', path);
+    t.after(() => rmSync(out, { recursive: true, force: true }));
+
+    assert.notEqual(status, 0, output);
+    assert.match(output, /0 of 16 pictures taken/);
+    assert.match(output, /200px wide beside the scrollbar of a window \d+px wide.* Setting the size again did not help\./);
+    assert.deepEqual(pngs(out), []);
+    assert.equal(readFileSync(join(out, 'index.html'), 'utf8').match(/<td class="failed">[^<]*Setting the size again did not help/g)?.length, 16);
+
+    const all = results(out);
+    assert.equal(all.length, 16);
+    for (const result of all) {
+        assert.match(result.error, /Setting the size again did not help/, result.file);
+        assert.equal(result.resized, true, result.file);
+        assert.equal(result.layout, null, result.file);
+        // What made the matrix give the window its size: the window was right,
+        // the layout was the 200 pixels of the root - in both browsers.
+        assert.deepEqual(result.firstLayout, { window: result.width, width: 200 }, result.file);
+    }
+});
+
+test('a page laid out narrower only when first opened is pictured after the window is given its size, and says it was', (t) => {
+    // tests/snapshots/fixtures/narrow-at-first.html: 200 pixels wide in quirks
+    // mode the first time a tab opens it, as wide as the window after a reload.
+    const path = '/_snapshot-fixtures/narrow-at-first.html';
+    const { out, status, output } = run('tool-test-narrow-at-first', '--browser=all', path);
+    t.after(() => rmSync(out, { recursive: true, force: true }));
+
+    assert.equal(status, 0, output);
+    assert.match(output, /16 of 16 pictures taken/);
+    assert.equal(output.match(/^ {2}RESIZED /gm)?.length, 16, output);
+    assert.equal(pngs(out).length, 16);
+    assert.equal(readFileSync(join(out, 'index.html'), 'utf8').match(/<td class="resized"/g)?.length, 16);
+
+    const all = results(out);
+    assert.equal(all.length, 16);
+    for (const result of all) {
+        assert.equal(result.error, null, result.file);
+        assert.equal(result.resized, true, result.file);
+        // The first layout is the 200 pixels of the root, in whatever window
+        // the browser opened first.
+        assert.equal(result.firstLayout?.width, 200, result.file);
+        assert.notEqual(widthRefusal(path, result.browser, result.width, { window: result.firstLayout.window, layout: result.firstLayout.width }), null, result.file);
+        assert.equal(widthRefusal(path, result.browser, result.width, { window: result.layout.window, layout: result.layout.width }), null, result.file);
     }
 });
 
