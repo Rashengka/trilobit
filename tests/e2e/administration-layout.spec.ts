@@ -280,12 +280,17 @@ for (const theme of themes) {
         expect(table, `the list of products is drawn ${table}px wide in a ${column}px column`).toBeGreaterThan(column * 0.9);
 
         for (const path of formPages()) {
-            await page.goto(path);
-            // Sent elsewhere - to sign in, or refused - the page measured would
-            // be another form, one that keeps to the measure on its own.
+            const response = await page.goto(path);
+            // Sent to sign in, the page measured would be another form, one
+            // that keeps to the measure on its own; refused, it is a page of
+            // refusal drawn at the same address.
             expect(new URL(page.url()).pathname, `${path} was not the page drawn`).toBe(path);
+            expect(response?.status(), `${path} was answered with ${response?.status()}`).toBe(200);
             await drawIn(page, theme, 'light');
             const measure = await measureOf(page);
+            // A theme without a measure would leave the probe as wide as the
+            // page, and every box narrower than that would pass.
+            expect(measure, `the measure on ${path} is ${measure}px, as wide as the ${column}px column, in ${theme}`).toBeLessThan(column);
 
             // A person's own page offers no field to fill in, only the roles
             // they hold; the panels around them keep to the measure all the same.

@@ -671,8 +671,7 @@ side is left to the reader's setting. A form in the administration, and the
 notices over it, still keep to the theme's reading measure (`l-measure`,
 `--layout-measure`): a field for a rate of tax drawn across the screen is read
 nowhere better than at the width of a line of text.
-`tests/e2e/administration-layout.spec.ts` measures all three in the same window,
-in both themes.
+`tests/e2e/administration-layout.spec.ts` measures all three, in both themes.
 
 Nothing is written down when a page overrules. The reader's setting is untouched,
 the switch does not offer it on that page - a control that changes nothing there
