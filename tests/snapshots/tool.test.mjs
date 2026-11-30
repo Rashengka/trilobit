@@ -163,9 +163,16 @@ test('a page that answers leaves every picture of its matrix and an index of the
     // Headless, neither browser draws one unless told to. Read off the PNG,
     // because the picture is the claim - a window can have had a scrollbar
     // while the picture was taken without one.
-    for (const result of results(out)) {
+    // A picture is marked resized exactly when its first layout was refused:
+    // Firefox under Xvfb can still open the window at its own size first, and
+    // the matrix is right to give it its size and say so.
+    const all = results(out);
+    assert.equal(output.match(/^ {2}RESIZED /gm)?.length ?? 0, all.filter((result) => result.resized === true).length, output);
+    for (const result of all) {
         assert.equal(widthRefusal(path, result.browser, result.width, { window: result.layout.window, layout: result.layout.width }), null);
-        assert.equal(result.resized, false, `${result.file} was resized though its window and layout were as asked`);
+        const refusedAtFirst = result.firstLayout !== null
+            && widthRefusal(path, result.browser, result.width, { window: result.firstLayout.window, layout: result.firstLayout.width }) !== null;
+        assert.equal(result.resized, refusedAtFirst, `${result.file} says resized=${result.resized} with a first layout of ${JSON.stringify(result.firstLayout)}`);
         const scrollbar = result.width - pngWidth(join(out, result.file));
         assert.ok(scrollbar > 0, `${result.file} was taken with no scrollbar taking room (${scrollbar})`);
     }
@@ -239,7 +246,10 @@ test('a page laid out narrower only when first opened is pictured after the wind
     for (const result of all) {
         assert.equal(result.error, null, result.file);
         assert.equal(result.resized, true, result.file);
-        assert.deepEqual(result.firstLayout, { window: result.width, width: 200 }, result.file);
+        // The first layout is the 200 pixels of the root, in whatever window
+        // the browser opened first.
+        assert.equal(result.firstLayout?.width, 200, result.file);
+        assert.notEqual(widthRefusal(path, result.browser, result.width, { window: result.firstLayout.window, layout: result.firstLayout.width }), null, result.file);
         assert.equal(widthRefusal(path, result.browser, result.width, { window: result.layout.window, layout: result.layout.width }), null, result.file);
     }
 });
