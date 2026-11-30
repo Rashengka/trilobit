@@ -289,8 +289,14 @@ for (const theme of themes) {
             await drawIn(page, theme, 'light');
             const measure = await measureOf(page);
             // A theme without a measure would leave the probe as wide as the
-            // page, and every box narrower than that would pass.
-            expect(measure, `the measure on ${path} is ${measure}px, as wide as the ${column}px column, in ${theme}`).toBeLessThan(column);
+            // page, and every box narrower than that would pass: the theme
+            // has to declare one, and it has to be a line, not the column
+            // less a scrollbar.
+            const declared = await page.evaluate(() =>
+                getComputedStyle(document.documentElement).getPropertyValue('--layout-measure').trim(),
+            );
+            expect(declared, `${theme} declares no --layout-measure on ${path}`).not.toBe('');
+            expect(measure, `the measure on ${path} is ${measure}px, not well within the ${column}px column, in ${theme}`).toBeLessThan(column * 0.8);
 
             // A person's own page offers no field to fill in, only the roles
             // they hold; the panels around them keep to the measure all the same.
