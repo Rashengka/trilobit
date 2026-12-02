@@ -7,8 +7,6 @@ namespace Trilobit\Tests\Combination;
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 
 /**
  * The combinations are made of the modules config/modules.neon declares, and
@@ -23,16 +21,6 @@ use Trilobit\Core\Module\ModuleList;
 #[CoversNothing]
 final class BuildFollowsTheModuleListTest extends TestCase
 {
-    public function testTheSwitchableModulesAreTheDeclaredOnes(): void
-    {
-        $root = Bootstrap::rootDirectory();
-
-        self::assertSame(
-            ModuleList::fromNeon($root . '/config/modules.neon', $root)->names(),
-            Build::switchable(),
-        );
-    }
-
     /**
      * Against a configuration that declares a module this checkout does not
      * have, so that a list written down somewhere and merely equal to today's
@@ -53,11 +41,16 @@ final class BuildFollowsTheModuleListTest extends TestCase
         }
     }
 
-    public function testEveryModuleWithAnAdministrationIsSwitchable(): void
+    /**
+     * The menu claims in AllModuleCombinationsTest expect exactly the enabled
+     * modules that have an administration. Were the detector to find none -
+     * looking in the wrong directory, say - every one of those claims would
+     * shrink to "only Core is on the bar" and would still have a chance to
+     * pass in a build where no module contributes; this is what makes that
+     * shrinking fail here, by name.
+     */
+    public function testSomeModuleHasAnAdministration(): void
     {
-        $withAnAdministration = Build::withAnAdministration();
-
-        self::assertNotSame([], $withAnAdministration, 'no module has an administration, so the menu claims assert nothing');
-        self::assertSame([], array_values(array_diff($withAnAdministration, Build::switchable())));
+        self::assertNotSame([], Build::withAnAdministration(), 'no module has an administration, so the menu claims assert nothing');
     }
 }

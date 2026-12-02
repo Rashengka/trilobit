@@ -19,6 +19,7 @@ use Trilobit\Tests\Architecture\AdministrationViews;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Double\Security\NobodySignedIn;
 use Trilobit\Tests\Double\Security\StandInAuthorizator;
+use Trilobit\Tests\Modules;
 
 /**
  * One build of the application: a set of switched-on modules, the container
@@ -46,9 +47,7 @@ final class Build
      */
     public static function switchable(?string $rootDirectory = null): array
     {
-        $rootDirectory ??= Bootstrap::rootDirectory();
-
-        return ModuleList::fromNeon($rootDirectory . '/config/modules.neon', $rootDirectory)->names();
+        return Modules::declared($rootDirectory);
     }
 
     /**

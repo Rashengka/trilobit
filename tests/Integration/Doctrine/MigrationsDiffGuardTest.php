@@ -12,6 +12,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 
 /**
  * Generating a migration from a build that is missing a module is refused.
@@ -68,7 +69,7 @@ final class MigrationsDiffGuardTest extends TestCase
      */
     public function testItRefusesANamespaceThatNamesNoModule(): void
     {
-        $tester = new CommandTester($this->command(['cms' => true, 'crm' => true, 'shop' => true]));
+        $tester = new CommandTester($this->command(Modules::allOn()->all()));
 
         $status = $tester->execute(['--namespace' => 'App\Migrations'], ['capture_stderr_separately' => true]);
         $output = $tester->getDisplay() . $tester->getErrorOutput();
@@ -79,7 +80,7 @@ final class MigrationsDiffGuardTest extends TestCase
 
     public function testItRefusesWithoutANamespace(): void
     {
-        $tester = new CommandTester($this->command(['cms' => true, 'crm' => true, 'shop' => true]));
+        $tester = new CommandTester($this->command(Modules::allOn()->all()));
 
         $status = $tester->execute([], ['capture_stderr_separately' => true]);
 

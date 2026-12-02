@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Trilobit\Tests\Architecture;
 
 use Nette\DI\Container;
-use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Security\PermissionStructure;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 
 /**
  * The widest build this checkout can produce - every declared module switched
@@ -29,13 +28,8 @@ final class WidestBuild
 
     public static function container(): Container
     {
-        $root = Bootstrap::rootDirectory();
-
         return self::$container ??= Boot::container(
-            ModuleList::of(
-                array_fill_keys(ModuleList::fromNeon($root . '/config/modules.neon', $root)->names(), true),
-                $root,
-            ),
+            Modules::allOn(),
             styleguide: true,
         );
     }

@@ -464,8 +464,8 @@ final class AllModuleCombinationsTest extends TestCase
      * .ai/plans/10-menu-submenu-a-rozcestniky.md: "the signpost of a section
      * is the same menu, drawn differently."
      *
-     * Cms is the only module with an administration today - it is the whole of
-     * Trilobit\Tests\Combination\Build::withAnAdministration() - which is why
+     * Cms is the only module with a section signpost today - Shop has an
+     * administration as well, but no signpost page of its own - which is why
      * this asks by name rather than looping every switchable module the way the
      * claims above do. A module with nothing in the bar has no route here
      * either: there is no catch-all under /admin any more than there is one

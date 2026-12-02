@@ -111,14 +111,28 @@ Create `src/<Name>/DI/<Name>Extension.php` and
 `config/modules.neon`, and write the module into `deptrac.yaml`: a layer for
 `src/<Name>/`, a layer `<Name>Tests` for its suites under `tests/`, a ruleset
 line for each, and its name in the exclusion of the shared `Tests` layer.
-`config/modules.neon` is the only list of modules: the combination suite, the
-architecture suite and the type checker take the modules from it, and nothing
-else needs a line. All of it is checked: the architecture suite fails if the
-configuration and the source tree disagree about which modules exist, if a
-declared module is missing any of its lines in `deptrac.yaml`, or if
-`tsconfig.json` does not reach its `assets/`, and
+`config/modules.neon` is the only list of modules. The test suites take it
+from there (`Trilobit\Tests\Modules`): the combination suite builds every
+subset of it, and every build that means "every module on" switches on what
+it declares. A suite that builds one particular combination names the modules
+it is about, and a module it does not name is simply off, so it needs no line
+either. `tsconfig.json` reaches the modules' `assets/` by a pattern, not by a
+list. All of it is checked: the architecture suite fails if the configuration
+and the source tree disagree about which modules exist, if a declared module
+is missing any of its lines in `deptrac.yaml`, or if no include of
+`tsconfig.json` reaches its `assets/`, and
 `deptrac analyse --fail-on-uncovered` fails if a directory under `src/` has no
-rule. The one rule that matters is the one expressed by absence - a module may
+rule. The type check itself (`tsc`) is not part of `composer check`.
+
+Because every declared module takes part in every combination, the
+combination suite also asks each module for what every module has today: a
+public `<Name>:Front:Status` page at `/<name>` with a signpost on the home
+page, services whose names begin with `<name>.`, and - when it has
+`assets/` - an `assets/entry.ts` with a line for it in
+`tests/Fixtures/vite-manifest.json`. A module missing any of these fails that
+suite loudly rather than being left out of it.
+
+The one rule that matters is the one expressed by absence - a module may
 depend on Core and on libraries, and never on another module.
 
 ### Services are built when they are first used

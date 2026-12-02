@@ -10,11 +10,11 @@ use Nette\Routing\Router;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Presentation\Styleguide\StyleguidePages;
 use Trilobit\Core\Routing\StyleguideRoutes;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Combination\Build;
+use Trilobit\Tests\Modules;
 use Trilobit\Tests\Template\StyleguideSpecimens;
 
 /**
@@ -165,7 +165,7 @@ final class StyleguidePageTest extends TestCase
     private function container(bool $styleguide): Container
     {
         return Boot::container(
-            ModuleList::of(['cms' => true, 'crm' => true, 'shop' => true], Bootstrap::rootDirectory()),
+            Modules::allOn(),
             $styleguide,
         );
     }

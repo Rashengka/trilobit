@@ -25,19 +25,18 @@ use Nette\Security\User as SignedIn;
 use Nette\Utils\Random;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
 use Trilobit\Core\DI\CoreExtension;
 use Trilobit\Core\Domain\Tenancy\Membership;
 use Trilobit\Core\Domain\Tenancy\Tenant;
 use Trilobit\Core\Domain\User\Role;
 use Trilobit\Core\Domain\User\User;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Security\Accounts;
 use Trilobit\Core\Security\Authenticator;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Database;
 use Trilobit\Tests\Double\Admin\PublicPageMenu;
 use Trilobit\Tests\Migrations;
+use Trilobit\Tests\Modules;
 use Trilobit\Tests\Tenants;
 
 /**
@@ -1039,7 +1038,7 @@ final class AdministrationTest extends TestCase
 
         $this->schema = Database::schemaFor(self::class);
         $container = Boot::container(
-            ModuleList::of(['cms' => true, 'crm' => true, 'shop' => true], Bootstrap::rootDirectory()),
+            Modules::allOn(),
             config: ['services' => [
                 'test.publicPageMenu' => [
                     'factory' => PublicPageMenu::class,

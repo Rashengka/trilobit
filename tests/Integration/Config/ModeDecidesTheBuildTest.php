@@ -18,6 +18,7 @@ use Trilobit\Core\Presentation\Styleguide\StyleguidePages;
 use Trilobit\Core\Routing\StyleguideRoutes;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Combination\Build;
+use Trilobit\Tests\Modules;
 use Trilobit\Tests\Template\StyleguideSpecimens;
 
 /**
@@ -156,7 +157,7 @@ final class ModeDecidesTheBuildTest extends TestCase
     private function container(string $mode, ?bool $styleguide = null, ?string $phrase = null, ?string $cookie = null): Container
     {
         return Boot::container(
-            ModuleList::of(['cms' => true, 'crm' => true, 'shop' => true], Bootstrap::rootDirectory()),
+            Modules::allOn(),
             styleguide: $styleguide,
             environment: Environment::fromValues(
                 ['TRILOBIT_ENV' => $mode, ...($phrase === null ? [] : [DebugGate::VARIABLE => $phrase])],
