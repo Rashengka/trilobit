@@ -42,7 +42,10 @@ deptrac:
 
     # One layer per switchable module. They are listed in full rather than
     # collected by a pattern, because a module appearing here is meant to be a
-    # line somebody wrote on purpose.
+    # line somebody wrote on purpose. Every module config/modules.neon declares
+    # has to be written in four places here - this layer, its suites' layer,
+    # the exclusion in the Tests layer and the ruleset - and
+    # tests/Architecture/DeptracFollowsTheModuleListTest fails until it is.
     - name: Cms
       collectors:
         - type: directory

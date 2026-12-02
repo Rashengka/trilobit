@@ -12,7 +12,10 @@
 #
 # Each name here is one lower-case word that has to match a directory under
 # src/ carrying a DI/<Name>Extension.php; tests/Architecture fails when the two
-# disagree in either direction. After changing this file, run
+# disagree in either direction. This is the only list of modules: the test
+# suites read it, and deptrac.yaml - the one file still written by hand - is
+# checked against it by tests/Architecture/DeptracFollowsTheModuleListTest.
+# After changing this file, run
 # `bin/trilobit app:warmup` so that the generated files under var/build say the
 # same thing.
 #

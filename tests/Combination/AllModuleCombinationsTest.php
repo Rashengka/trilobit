@@ -69,7 +69,7 @@ final class AllModuleCombinationsTest extends TestCase
     {
         $names = Build::serviceNames(Build::container($enabled));
 
-        foreach (Build::SWITCHABLE as $module) {
+        foreach (Build::switchable() as $module) {
             $owned = array_values(array_filter(
                 $names,
                 static fn(string $name): bool => str_starts_with($name, $module . '.'),
@@ -117,7 +117,7 @@ final class AllModuleCombinationsTest extends TestCase
             LIBXML_NOERROR,
         );
 
-        foreach (Build::SWITCHABLE as $module) {
+        foreach (Build::switchable() as $module) {
             $link = $document->querySelector(sprintf('[data-testid="signpost-%s"]', $module));
 
             if (!in_array($module, $enabled, true)) {
@@ -152,7 +152,7 @@ final class AllModuleCombinationsTest extends TestCase
     {
         $container = Build::container($enabled);
 
-        foreach (Build::SWITCHABLE as $module) {
+        foreach (Build::switchable() as $module) {
             $match = Build::match($container, '/' . $module);
 
             if (in_array($module, $enabled, true)) {
@@ -178,7 +178,7 @@ final class AllModuleCombinationsTest extends TestCase
     {
         $container = Build::container($enabled);
 
-        foreach (Build::SWITCHABLE as $module) {
+        foreach (Build::switchable() as $module) {
             $presenter = ucfirst($module) . ':Front:Status';
 
             if (!in_array($module, $enabled, true)) {
@@ -285,7 +285,7 @@ final class AllModuleCombinationsTest extends TestCase
      * nothing, where they used to contribute one entry apiece pointing at their
      * own public page - a way out of the administration, drawn in the bar of
      * the administration. So what is expected is the enabled modules that have
-     * one, which is Trilobit\Tests\Combination\Build::WITH_AN_ADMINISTRATION,
+     * one, which is Trilobit\Tests\Combination\Build::withAnAdministration(),
      * and the rule that survives unchanged is the one this suite is for: a
      * module that is switched off is never in it.
      *
@@ -306,7 +306,7 @@ final class AllModuleCombinationsTest extends TestCase
     {
         $items = Build::container($enabled)->getByType(Menu::class)->items();
 
-        $expected = [...array_intersect($enabled, Build::WITH_AN_ADMINISTRATION), 'core'];
+        $expected = [...array_intersect($enabled, Build::withAnAdministration()), 'core'];
         sort($expected);
 
         self::assertSame($expected, $this->modulesOf(array_map(
@@ -394,7 +394,7 @@ final class AllModuleCombinationsTest extends TestCase
                 'the bar does not begin with the way back to where the administration starts',
             );
 
-            $expected = [...array_intersect($enabled, Build::WITH_AN_ADMINISTRATION), 'core'];
+            $expected = [...array_intersect($enabled, Build::withAnAdministration()), 'core'];
             sort($expected);
 
             self::assertSame(
@@ -441,7 +441,7 @@ final class AllModuleCombinationsTest extends TestCase
             $notes = $document->querySelector('[data-testid="admin-build-notes"]');
             self::assertNotNull($notes, 'the overview said nothing about the build it is drawing');
 
-            $contributors = count(array_intersect($enabled, Build::WITH_AN_ADMINISTRATION));
+            $contributors = count(array_intersect($enabled, Build::withAnAdministration()));
 
             self::assertStringContainsString(
                 match ($contributors) {
@@ -465,7 +465,7 @@ final class AllModuleCombinationsTest extends TestCase
      * is the same menu, drawn differently."
      *
      * Cms is the only module with an administration today - it is the whole of
-     * Trilobit\Tests\Combination\Build::WITH_AN_ADMINISTRATION - which is why
+     * Trilobit\Tests\Combination\Build::withAnAdministration() - which is why
      * this asks by name rather than looping every switchable module the way the
      * claims above do. A module with nothing in the bar has no route here
      * either: there is no catch-all under /admin any more than there is one

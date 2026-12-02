@@ -12,8 +12,10 @@ use Nette\DI\Container;
 use Nette\Http\UrlScript;
 use Nette\Routing\Router;
 use Trilobit\Core\Bootstrap;
+use Trilobit\Core\Module\Module;
 use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Security\Landlords;
+use Trilobit\Tests\Architecture\AdministrationViews;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Double\Security\NobodySignedIn;
 use Trilobit\Tests\Double\Security\StandInAuthorizator;
@@ -31,20 +33,57 @@ use Trilobit\Tests\Double\Security\StandInAuthorizator;
  */
 final class Build
 {
-    /** The modules that can be switched off. Core is always on and is not one of them. */
-    public const array SWITCHABLE = ['cms', 'crm', 'shop'];
+    /** @var list<string>|null */
+    private static ?array $withAnAdministration = null;
+
+    /**
+     * The modules that can be switched off: every one config/modules.neon
+     * declares, read out of the same file the boot reads, so that a module is
+     * part of every combination the day it is declared. Core is always on and
+     * is not one of them.
+     *
+     * @return list<string>
+     */
+    public static function switchable(?string $rootDirectory = null): array
+    {
+        $rootDirectory ??= Bootstrap::rootDirectory();
+
+        return ModuleList::fromNeon($rootDirectory . '/config/modules.neon', $rootDirectory)->names();
+    }
 
     /**
      * Of those, the ones that have an administration to put on the bar.
      *
      * A module contributes a menu entry when it has an administration page to
-     * contribute one for, and one of the three has none yet - it used to put
+     * contribute one for, and not every module has one - a module used to put
      * its own public page on the bar, which was an entry leading out of the
-     * administration and is gone. The list is written here rather than
-     * derived, because deriving it from the menu would make every claim below
-     * agree with whatever the menu happens to hold.
+     * administration and is gone. Which modules have one is read off the
+     * source: a module has an administration when it carries a presenter of
+     * the administration, found the way
+     * Trilobit\Tests\Architecture\AdministrationViews finds them for the
+     * gates. It is deliberately not read off the menu, because deriving it
+     * from the menu would make every claim about the menu agree with whatever
+     * the menu happens to hold.
+     *
+     * @return list<string>
      */
-    public const array WITH_AN_ADMINISTRATION = ['cms', 'shop'];
+    public static function withAnAdministration(): array
+    {
+        if (self::$withAnAdministration !== null) {
+            return self::$withAnAdministration;
+        }
+
+        $rootDirectory = Bootstrap::rootDirectory();
+
+        return self::$withAnAdministration = array_values(array_filter(
+            self::switchable($rootDirectory),
+            static function (string $name) use ($rootDirectory): bool {
+                $module = Module::named($name, $rootDirectory);
+
+                return AdministrationViews::presentersUnder($module->directory(), $module->namespace() . '\\') !== [];
+            },
+        ));
+    }
 
     /** @var array<string, Container> */
     private static array $containers = [];
@@ -57,7 +96,7 @@ final class Build
      */
     public static function everyCombination(): iterable
     {
-        $modules = self::SWITCHABLE;
+        $modules = self::switchable();
 
         for ($mask = 0; $mask < 2 ** count($modules); $mask++) {
             $enabled = [];
@@ -128,7 +167,7 @@ final class Build
     {
         $root = Bootstrap::rootDirectory();
         $modules = [];
-        foreach (self::SWITCHABLE as $module) {
+        foreach (self::switchable($root) as $module) {
             $modules[$module] = in_array($module, $enabled, true);
         }
 

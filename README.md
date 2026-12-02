@@ -108,9 +108,15 @@ same thing. Running it twice changes nothing.
 
 Create `src/<Name>/DI/<Name>Extension.php` and
 `src/<Name>/config/services.neon`, add the lower-case name to
-`config/modules.neon`, and give the module a layer and a ruleset line in
-`deptrac.yaml`. All three are checked: the architecture suite fails if the
-configuration and the source tree disagree about which modules exist, and
+`config/modules.neon`, and write the module into `deptrac.yaml`: a layer for
+`src/<Name>/`, a layer `<Name>Tests` for its suites under `tests/`, a ruleset
+line for each, and its name in the exclusion of the shared `Tests` layer.
+`config/modules.neon` is the only list of modules: the combination suite, the
+architecture suite and the type checker take the modules from it, and nothing
+else needs a line. All of it is checked: the architecture suite fails if the
+configuration and the source tree disagree about which modules exist, if a
+declared module is missing any of its lines in `deptrac.yaml`, or if
+`tsconfig.json` does not reach its `assets/`, and
 `deptrac analyse --fail-on-uncovered` fails if a directory under `src/` has no
 rule. The one rule that matters is the one expressed by absence - a module may
 depend on Core and on libraries, and never on another module.
