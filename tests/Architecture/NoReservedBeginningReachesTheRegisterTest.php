@@ -10,17 +10,16 @@ use Nette\Http\UrlScript;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Content\Address;
 use Trilobit\Core\Content\ContentTypes;
 use Trilobit\Core\Content\PathLookup;
 use Trilobit\Core\Content\PublicPath;
 use Trilobit\Core\Content\ReservedSegments;
 use Trilobit\Core\Contract\Content\ContentRef;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Routing\ContentRouter;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Double\RecordingPathLookup;
+use Trilobit\Tests\Modules;
 
 /**
  * No request under a reserved beginning ever reaches the register of public
@@ -137,14 +136,7 @@ final class NoReservedBeginningReachesTheRegisterTest extends TestCase
 
     private static function reservedSegments(): ReservedSegments
     {
-        $root = Bootstrap::rootDirectory();
-        self::$widestBuild ??= Boot::container(
-            ModuleList::of(
-                array_fill_keys(ModuleList::fromNeon($root . '/config/modules.neon', $root)->names(), true),
-                $root,
-            ),
-            styleguide: true,
-        );
+        self::$widestBuild ??= Boot::container(Modules::allOn(), styleguide: true);
 
         return self::$widestBuild->getByType(ReservedSegments::class);
     }

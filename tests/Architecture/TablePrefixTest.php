@@ -7,9 +7,8 @@ namespace Trilobit\Tests\Architecture;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Doctrine\TableName;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * Every table says which module it belongs to, in its name.
@@ -68,8 +67,7 @@ final class TablePrefixTest extends TestCase
      */
     public function testEveryEntityBelongsToADeclaredModuleOrToCore(): void
     {
-        $root = Bootstrap::rootDirectory();
-        $known = ModuleList::fromNeon($root . '/config/modules.neon', $root)->names();
+        $known = Modules::declared();
         $known[] = self::ALWAYS_ENABLED;
 
         $strangers = [];

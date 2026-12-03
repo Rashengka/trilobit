@@ -16,6 +16,7 @@ use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Routing\RouteProvider;
 use Trilobit\Core\Routing\RouterFactory;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 
 /**
  * Every static route's first segment is reserved, so no content can ever be
@@ -43,7 +44,7 @@ final class ReservedSegmentsCoverEveryRouteTest extends TestCase
     public function testEveryStaticRouteBeginsWithAReservedSegment(): void
     {
         $container = Boot::container(
-            ModuleList::of(array_fill_keys($this->declaredModules(), true), Bootstrap::rootDirectory()),
+            Modules::allOn(),
             styleguide: true,
         );
 
@@ -169,13 +170,5 @@ final class ReservedSegmentsCoverEveryRouteTest extends TestCase
         $first = PublicPath::firstSegment($mask);
 
         return preg_match('#^[A-Za-z0-9_.-]+$#', $first) === 1 ? [$mask] : [];
-    }
-
-    /** @return list<string> */
-    private function declaredModules(): array
-    {
-        $root = Bootstrap::rootDirectory();
-
-        return ModuleList::fromNeon($root . '/config/modules.neon', $root)->names();
     }
 }

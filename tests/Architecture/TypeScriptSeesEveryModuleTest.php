@@ -9,7 +9,7 @@ use Nette\Utils\Json;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Module\Module;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * tsconfig.json reaches the frontend of every module config/modules.neon
@@ -47,7 +47,7 @@ final class TypeScriptSeesEveryModuleTest extends TestCase
     {
         $root = $this->root();
 
-        self::assertSame([], $this->unreachedIn($root, ModuleList::fromNeon($root . '/config/modules.neon', $root)->names()));
+        self::assertSame([], $this->unreachedIn($root, Modules::declared($root)));
     }
 
     /**

@@ -8,7 +8,7 @@ use Nette\Utils\FileSystem;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
 use Trilobit\Core\Module\Module;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * deptrac.yaml is written by hand, and every module declared in
@@ -46,7 +46,7 @@ final class DeptracFollowsTheModuleListTest extends TestCase
 
         self::assertSame([], $this->disagreementsIn(
             $root . '/deptrac.yaml',
-            ModuleList::fromNeon($root . '/config/modules.neon', $root)->names(),
+            Modules::declared($root),
             $this->suiteLevelsIn($root . '/phpunit.xml'),
         ));
     }

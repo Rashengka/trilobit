@@ -6,7 +6,7 @@ namespace Trilobit\Tests\Architecture;
 
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * The configuration and the source tree have to agree about which modules
@@ -33,7 +33,7 @@ final class ModuleListMatchesFilesystemTest extends TestCase
     {
         $root = $this->root();
 
-        foreach (ModuleList::fromNeon($root . '/config/modules.neon', $root)->names() as $name) {
+        foreach (Modules::declared($root) as $name) {
             $file = sprintf('%s/src/%s/DI/%sExtension.php', $root, ucfirst($name), ucfirst($name));
 
             self::assertFileExists($file);
@@ -64,7 +64,7 @@ final class ModuleListMatchesFilesystemTest extends TestCase
     /** @return list<string> */
     private function declaredIn(string $root): array
     {
-        return ModuleList::fromNeon($root . '/config/modules.neon', $root)->names();
+        return Modules::declared($root);
     }
 
     /**
