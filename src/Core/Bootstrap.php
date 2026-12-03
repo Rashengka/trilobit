@@ -166,29 +166,45 @@ final class Bootstrap
         // A module's file is read here rather than handed over by path,
         // because in it `%module.dir%` means that module's directory, and a
         // parameter cannot mean one thing per file; see ModuleConfiguration.
-        // Being handed an array, the framework does not know which files it
-        // came from, so they are told to the compiler below - a container
-        // compiled in debug mode is compiled again when one of them changes,
-        // as it is when any other configuration file does.
-        $modulesByFile = [];
-        foreach ($modules->enabled() as $module) {
-            $modulesByFile[$module->configFile()] = $module;
+        // Which file is a module's is taken from the module, never from the
+        // path: a descriptor may name any file in the module's directory, and
+        // one recognised by its path would turn a shared file of the same path
+        // into a module's wherever it appears. The order is the one
+        // configurationFiles() gives - shared, modules, local - and the hash
+        // above is still taken over those files.
+        //
+        // Read means parsed: every request now parses the enabled modules'
+        // files before the framework looks for a cached container, where they
+        // used to be only hashed. It is cheap for three files, and it grows
+        // with every add-on.
+        foreach (self::sharedFiles($root) as $file) {
+            $configurator->addConfig($file);
         }
 
         $moduleFiles = [];
-        foreach ($files as $file) {
-            if (!isset($modulesByFile[$file])) {
-                $configurator->addConfig($file);
-                continue;
-            }
-
-            $configuration = ModuleConfiguration::load($modulesByFile[$file], $parameters);
+        foreach ($modules->enabled() as $module) {
+            $configuration = ModuleConfiguration::load($module, $parameters);
             foreach ($configuration->sections() as $section) {
                 $configurator->addConfig($section);
             }
             $moduleFiles = [...$moduleFiles, ...$configuration->files()];
         }
 
+        foreach (self::localFiles($root) as $file) {
+            $configurator->addConfig($file);
+        }
+
+        // Not for the cache key: that changes with what the module files say
+        // already, because the arrays handed over above are part of it. This
+        // is for the framework's own freshness check in debug mode, which
+        // compares the modification times of the files a container was
+        // compiled from, and knows only the files it was handed by path. A
+        // module's file and everything it includes are named here so that the
+        // check covers them as it covers every other file. What guards a
+        // change to the module's own file is the cache key, through the arrays
+        // and through configHash; what guards a change to a file it includes
+        // is this line alone, and no test covers it - it would take changing a
+        // file under a debug-mode build between two compilations.
         $configurator->onCompile[] = static function (Configurator $configurator, Compiler $compiler) use ($moduleFiles): void {
             $compiler->addDependencies($moduleFiles);
         };
@@ -264,17 +280,26 @@ final class Bootstrap
     {
         $root = $modules->rootDirectory();
 
-        $files = [$root . '/config/common.neon', $root . '/config/services.neon'];
+        $files = self::sharedFiles($root);
         foreach ($modules->enabled() as $module) {
             $files[] = $module->configFile();
         }
 
-        $local = $root . '/config/local.neon';
-        if (is_file($local)) {
-            $files[] = $local;
-        }
+        return [...$files, ...self::localFiles($root)];
+    }
 
-        return $files;
+    /** @return list<string> the files every build loads first: the shared one and the application's own */
+    private static function sharedFiles(string $root): array
+    {
+        return [$root . '/config/common.neon', $root . '/config/services.neon'];
+    }
+
+    /** @return list<string> the machine-local override, when this machine has one; loaded last so that it wins */
+    private static function localFiles(string $root): array
+    {
+        $local = $root . '/config/local.neon';
+
+        return is_file($local) ? [$local] : [];
     }
 
     /**
