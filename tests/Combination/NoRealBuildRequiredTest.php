@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 use Trilobit\Tests\Template\StyleguideSpecimens;
 
 /**
@@ -59,7 +60,7 @@ final class NoRealBuildRequiredTest extends TestCase
 
     public function testRenderingEveryPageReadsNothingOutOfTheRealBuildDirectory(): void
     {
-        $modules = ModuleList::of(['cms' => true, 'crm' => true, 'shop' => true], Bootstrap::rootDirectory());
+        $modules = Modules::allOn();
 
         // The style guide is switched on here because its pages carry the most
         // components between them, and are therefore the pages most likely to
@@ -81,7 +82,7 @@ final class NoRealBuildRequiredTest extends TestCase
 
         self::assertGreaterThan(0, $specimens, 'the style guide did not render its specimens without a real www/build');
 
-        foreach (Build::SWITCHABLE as $module) {
+        foreach (Build::switchable() as $module) {
             $document = $this->rendered($container, ucfirst($module) . ':Front:Status');
             self::assertNotNull(
                 $document->querySelector('[data-testid="layout"]'),

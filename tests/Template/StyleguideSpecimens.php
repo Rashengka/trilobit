@@ -9,12 +9,11 @@ use Nette\DI\Container;
 use Nette\Routing\Route;
 use Nette\Routing\RouteList;
 use Nette\Routing\Router;
-use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Presentation\Styleguide\StyleguidePages;
 use Trilobit\Core\Routing\StyleguideRoutes;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Combination\Build;
+use Trilobit\Tests\Modules;
 
 /**
  * What the style guide shows, read off every page it has rather than off one.
@@ -213,7 +212,7 @@ final class StyleguideSpecimens
     private static function container(): Container
     {
         return self::$container ??= Boot::container(
-            ModuleList::of(['cms' => true, 'crm' => true, 'shop' => true], Bootstrap::rootDirectory()),
+            Modules::allOn(),
             styleguide: true,
         );
     }

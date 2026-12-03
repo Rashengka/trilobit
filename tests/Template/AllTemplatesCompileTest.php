@@ -9,9 +9,8 @@ use Nette\Utils\Finder;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 
 /**
  * Every template compiles with the same engine the application renders with.
@@ -47,10 +46,7 @@ final class AllTemplatesCompileTest extends TestCase
     #[DataProvider('templates')]
     public function testItCompiles(string $file): void
     {
-        $container = Boot::container(ModuleList::of(
-            ['cms' => true, 'crm' => true, 'shop' => true],
-            Bootstrap::rootDirectory(),
-        ));
+        $container = Boot::container(Modules::allOn());
 
         $engine = $container->getByType(LatteFactory::class)->create();
 
