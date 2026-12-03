@@ -105,6 +105,13 @@ final readonly class Module
      * the architecture rules - sees a module as one path from the root; a
      * module that does not ship in src/ lives under addons/ or vendor/.
      *
+     * The check is on the path as written, not on where it leads. A symlink
+     * or a mount under the root that points to a tree outside it is accepted
+     * on purpose: that is how an add-on kept in a repository of its own is
+     * put into a checkout, and every tool still reaches it by the one path
+     * under the root. Whether it overlaps another module is checked by the
+     * list it joins; see ModuleList::with().
+     *
      * @param string $relativeDirectory relative to $rootDirectory, e.g. "addons/hello"
      * @param string $configFile relative to the module's own directory
      */
@@ -134,7 +141,13 @@ final readonly class Module
         return $this->builtIn;
     }
 
-    /** The name as it appears in class names: `blog` becomes `Blog`. */
+    /**
+     * The name as the built-in convention writes it in class names and
+     * directories: `blog` becomes `Blog`, as in Trilobit\Blog and src/Blog.
+     * For a described module it is the same ucfirst() of its name and
+     * nothing more - not a segment of its namespace or of its directory,
+     * which are whatever its descriptor says.
+     */
     public function label(): string
     {
         return ucfirst($this->name);

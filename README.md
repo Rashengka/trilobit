@@ -93,7 +93,8 @@ from given values instead, each checked when it is made, with the directory
 required to be inside the root; today only the test suites make one. Either way Core holds no list of
 modules and no condition on one being enabled. The name is also the prefix of
 the module's services and of its tables, so two modules of one name are
-refused.
+refused - as are two whose directories or namespaces are the same or one
+inside the other, Core's included.
 
 In a module's configuration file `%module.dir%` stands for that module's own
 directory, which is how the three modules name their presenters, entities and
@@ -146,7 +147,7 @@ Every built-in module doubles the number of combinations, and the suite
 holds a budget of 16 of them (`tests/Combination/BudgetTest.php`): the module
 that would take it past that is not added to the matrix as it is.
 
-Because every declared module takes part in every combination, the
+Because every built-in module takes part in every combination, the
 combination suite also asks each module for what every module has today: a
 public `<Name>:Front:Status` page at `/<name>` with a signpost on the home
 page, services whose names begin with `<name>.`, and - when it has
