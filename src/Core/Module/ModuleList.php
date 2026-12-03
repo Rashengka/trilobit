@@ -23,6 +23,11 @@ final readonly class ModuleList
 {
     private const string PARAMETER_PATH = 'parameters.trilobit.modules';
 
+    /** Where Core lives, which no module may share; see with(). */
+    private const string CORE_DIRECTORY = 'src/Core';
+
+    private const string CORE_NAMESPACE = 'Trilobit\\Core';
+
     /**
      * @param array<string, Module> $modules sorted by name
      * @param array<string, bool> $enabled sorted by name, the same keys
@@ -106,6 +111,13 @@ final readonly class ModuleList
      * a question this list gets to answer quietly. A module described against
      * another checkout is refused too, because every tool reads a module as a
      * path under the one root this list is a list of.
+     *
+     * So is a module that would share a directory or a namespace with one
+     * already listed, or with Core - the same one, one inside the other or one
+     * around the other. Presenters are scanned, entities mapped and migrations
+     * run by directory and by namespace, so two modules overlapping in either
+     * would each pick up part of the other. Only a whole segment counts:
+     * addons/greeting is beside addons/greet, not inside it.
      */
     public function with(Module $module, bool $enabled): self
     {
@@ -125,6 +137,37 @@ final readonly class ModuleList
             ));
         }
 
+        $taken = [
+            ...array_map(
+                static fn(Module $listed): array => [$listed->relativeDirectory(), $listed->namespace()],
+                $this->modules,
+            ),
+            'Core' => [self::CORE_DIRECTORY, self::CORE_NAMESPACE],
+        ];
+        foreach ($taken as $name => [$directory, $namespace]) {
+            $whom = $name === 'Core' ? 'Core' : sprintf("module '%s'", $name);
+
+            if ($this->overlaps($module->relativeDirectory(), $directory, '/')) {
+                throw new \InvalidArgumentException(sprintf(
+                    "Module '%s' lives in %s, which overlaps %s in %s; two modules cannot share a directory or sit one inside the other.",
+                    $module->name,
+                    $module->relativeDirectory(),
+                    $whom,
+                    $directory,
+                ));
+            }
+
+            if ($this->overlaps($module->namespace(), $namespace, '\\')) {
+                throw new \InvalidArgumentException(sprintf(
+                    "Module '%s' has the namespace %s, which overlaps %s in %s; two modules cannot share a namespace or sit one under the other.",
+                    $module->name,
+                    $module->namespace(),
+                    $whom,
+                    $namespace,
+                ));
+            }
+        }
+
         $modules = [...$this->modules, $module->name => $module];
         $enabledFlags = [...$this->enabled, $module->name => $enabled];
         ksort($modules);
@@ -136,6 +179,14 @@ final readonly class ModuleList
     public function rootDirectory(): string
     {
         return $this->rootDirectory;
+    }
+
+    /** Whether $one and $other are the same path, or one is a whole-segment prefix of the other. */
+    private function overlaps(string $one, string $other, string $separator): bool
+    {
+        return $one === $other
+            || str_starts_with($one, $other . $separator)
+            || str_starts_with($other, $one . $separator);
     }
 
     /**

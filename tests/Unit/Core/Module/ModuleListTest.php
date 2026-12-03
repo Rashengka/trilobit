@@ -6,6 +6,7 @@ namespace Trilobit\Tests\Unit\Core\Module;
 
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Module\Module;
 use Trilobit\Core\Module\ModuleList;
@@ -113,6 +114,82 @@ final class ModuleListTest extends TestCase
         $this->expectExceptionMessage("'shop'");
 
         $list->with(Module::described('shop', self::ROOT, 'addons/shop', 'Example\Shop', 'Example\Shop\ShopExtension'), false);
+    }
+
+    /**
+     * Two modules sharing a directory, or one inside the other, would scan
+     * each other's presenters, map each other's entities and run each other's
+     * migrations - and Core's, when the directory is Core's. The list says so
+     * by name rather than letting the second module quietly take part of the
+     * first.
+     */
+    #[DataProvider('directoriesTakenAlready')]
+    public function testAModuleInADirectoryAnotherOneAlreadyHasIsRefused(string $directory, string $takenBy): void
+    {
+        $list = ModuleList::of(['shop' => true], self::ROOT)
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($takenBy);
+
+        $list->with(Module::described('widget', self::ROOT, $directory, 'Example\Widget', 'Example\Widget\WidgetExtension'), true);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function directoriesTakenAlready(): iterable
+    {
+        yield 'the same as a built-in module' => ['src/Shop', "'shop'"];
+        yield 'inside a built-in module' => ['src/Shop/Addon', "'shop'"];
+        yield 'around a built-in module' => ['src', "'shop'"];
+        yield 'the same as a described module' => ['addons/hello', "'hello'"];
+        yield 'inside a described module' => ['addons/hello/more', "'hello'"];
+        yield 'around a described module' => ['addons', "'hello'"];
+        yield 'the same as Core' => ['src/Core', 'Core'];
+        yield 'inside Core' => ['src/Core/Widget', 'Core'];
+    }
+
+    /**
+     * Two modules sharing a namespace, or one under the other's, would
+     * answer for each other's classes - the presenter mapping, the entity
+     * mapping and the migrations are all found by namespace.
+     */
+    #[DataProvider('namespacesTakenAlready')]
+    public function testAModuleInANamespaceAnotherOneAlreadyHasIsRefused(string $namespace, string $takenBy): void
+    {
+        $list = ModuleList::of(['shop' => true], self::ROOT)
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($takenBy);
+
+        $list->with(Module::described('widget', self::ROOT, 'addons/widget', $namespace, 'Example\Widget\WidgetExtension'), true);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function namespacesTakenAlready(): iterable
+    {
+        yield 'the same as a built-in module' => ['Trilobit\Shop', "'shop'"];
+        yield 'under a built-in module' => ['Trilobit\Shop\Addon', "'shop'"];
+        yield 'above a built-in module' => ['Trilobit', "'shop'"];
+        yield 'the same as a described module' => ['Example\Hello', "'hello'"];
+        yield 'under a described module' => ['Example\Hello\More', "'hello'"];
+        yield 'above a described module' => ['Example', "'hello'"];
+        yield 'the same as Core' => ['Trilobit\Core', 'Core'];
+        yield 'under Core' => ['Trilobit\Core\Widget', 'Core'];
+    }
+
+    /**
+     * Only a whole segment is a collision: a directory or a namespace that
+     * merely begins with the same letters is somewhere else.
+     */
+    public function testANeighbourThatOnlySharesTheFirstLettersIsAccepted(): void
+    {
+        $list = ModuleList::of(['shop' => true], self::ROOT)->with(
+            Module::described('widget', self::ROOT, 'src/Shopping', 'Trilobit\Shopping', 'Trilobit\Shopping\WidgetExtension'),
+            true,
+        );
+
+        self::assertSame(['shop', 'widget'], $list->names());
     }
 
     /**
