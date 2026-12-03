@@ -90,11 +90,12 @@ live under `src/` - the descriptor follows from the name alone: `shop` means
 `src/Shop/config/services.neon` and the compiler extension
 `Trilobit\Shop\DI\ShopExtension`. `Module::described()` makes a descriptor
 from given values instead, each checked when it is made, with the directory
-required to be inside the root; today only the test suites make one. Either way Core holds no list of
+required to be inside the root and the extension inside the module's
+namespace; today only the test suites make one. Either way Core holds no list of
 modules and no condition on one being enabled. The name is also the prefix of
 the module's services and of its tables, so two modules of one name are
 refused - as are two whose directories or namespaces are the same or one
-inside the other, Core's included.
+inside the other, Core's included, compared without regard to case.
 
 In a module's configuration file `%module.dir%` stands for that module's own
 directory, which is how the three modules name their presenters, entities and

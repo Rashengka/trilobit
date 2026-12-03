@@ -146,6 +146,10 @@ final class ModuleListTest extends TestCase
         yield 'around a described module' => ['addons', "'hello'"];
         yield 'the same as Core' => ['src/Core', 'Core'];
         yield 'inside Core' => ['src/Core/Widget', 'Core'];
+        // The filesystem a checkout is most often on does not tell the two apart.
+        yield 'a built-in module in other letters' => ['src/shop', "'shop'"];
+        yield 'a described module in other letters' => ['Addons/Hello', "'hello'"];
+        yield 'Core in other letters' => ['src/core', 'Core'];
     }
 
     /**
@@ -162,7 +166,7 @@ final class ModuleListTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($takenBy);
 
-        $list->with(Module::described('widget', self::ROOT, 'addons/widget', $namespace, 'Example\Widget\WidgetExtension'), true);
+        $list->with(Module::described('widget', self::ROOT, 'addons/widget', $namespace, $namespace . '\WidgetExtension'), true);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -176,6 +180,10 @@ final class ModuleListTest extends TestCase
         yield 'above a described module' => ['Example', "'hello'"];
         yield 'the same as Core' => ['Trilobit\Core', 'Core'];
         yield 'under Core' => ['Trilobit\Core\Widget', 'Core'];
+        // Neither does PHP, in a class name.
+        yield 'a built-in module in other letters' => ['trilobit\shop', "'shop'"];
+        yield 'a described module in other letters' => ['example\hello\More', "'hello'"];
+        yield 'Core in other letters' => ['trilobit\core', 'Core'];
     }
 
     /**

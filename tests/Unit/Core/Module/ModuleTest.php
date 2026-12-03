@@ -175,6 +175,38 @@ final class ModuleTest extends TestCase
         Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
     }
 
+    /**
+     * The extension is the class the boot registers under the module's name,
+     * so it has to be the module's own. One named from somewhere else - another
+     * module's, say - would register that module under this one's prefix,
+     * whether or not that module is switched on.
+     */
+    #[DataProvider('extensionsOutsideTheNamespace')]
+    public function testADescribedModulesExtensionIsInItsOwnNamespace(string $class): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function extensionsOutsideTheNamespace(): iterable
+    {
+        yield 'another module\'s' => ['Example\Other\DI\OtherExtension'];
+        yield 'beside the namespace' => ['Example\HelloExtension'];
+        yield 'in a namespace only starting the same' => ['Example\Hellos\HelloExtension'];
+        yield 'the namespace itself' => ['Example\Hello'];
+    }
+
+    /** Class names are not case-sensitive in PHP, so neither is this. */
+    public function testAnExtensionInItsNamespaceWrittenInOtherLettersIsAccepted(): void
+    {
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'example\hello\HelloExtension');
+
+        self::assertSame('example\hello\HelloExtension', $module->extensionClass());
+    }
+
     /** @return iterable<string, array{string}> */
     public static function namesThatAreNotPhpNames(): iterable
     {

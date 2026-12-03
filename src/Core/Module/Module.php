@@ -129,6 +129,19 @@ final readonly class Module
         self::assertPhpName($name, 'namespace', $namespace);
         self::assertPhpName($name, 'extension class', $extensionClass);
 
+        // The extension is registered under this module's name. One named
+        // from outside its namespace - another module's, say - would register
+        // that module under this one's prefix, switched on or not. Compared
+        // without regard to case, as PHP compares class names.
+        if (!str_starts_with(strtolower($extensionClass), strtolower($namespace) . '\\')) {
+            throw new \InvalidArgumentException(sprintf(
+                "The extension class of module '%s' is %s, which is not in the module's namespace %s; a module is registered by a class of its own.",
+                $name,
+                $extensionClass,
+                $namespace,
+            ));
+        }
+
         return new self($name, $rootDirectory, $relativeDirectory, $namespace, $extensionClass, $configFile, false);
     }
 

@@ -64,7 +64,7 @@ final class ASharedFileIsNeverReadAsAModulesTest extends TestCase
     public function testAModuleWhoseFileIsTheCommonOneDoesNotMakeTheCommonOneItsOwn(): void
     {
         $modules = ModuleList::of([], $this->root)->with(
-            Module::described('hello', $this->root, 'config', 'Example\Hello', HelloExtension::class, 'common.neon'),
+            Module::described('hello', $this->root, 'config', 'Trilobit\Tests\Fixtures\ModuleConfig\Hello', HelloExtension::class, 'common.neon'),
             true,
         );
 

@@ -181,9 +181,17 @@ final readonly class ModuleList
         return $this->rootDirectory;
     }
 
-    /** Whether $one and $other are the same path, or one is a whole-segment prefix of the other. */
+    /**
+     * Whether $one and $other are the same path, or one is a whole-segment
+     * prefix of the other. Without regard to case: the filesystem a checkout
+     * most often sits on does not tell addons/hello from addons/Hello, and
+     * PHP does not tell Example\hello from Example\Hello.
+     */
     private function overlaps(string $one, string $other, string $separator): bool
     {
+        $one = strtolower($one);
+        $other = strtolower($other);
+
         return $one === $other
             || str_starts_with($one, $other . $separator)
             || str_starts_with($other, $one . $separator);
