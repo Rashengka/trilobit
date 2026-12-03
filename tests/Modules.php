@@ -22,12 +22,22 @@ use Trilobit\Core\Module\ModuleList;
  */
 final class Modules
 {
-    /** @return list<string> every declared module, switched on or not */
-    public static function declared(?string $rootDirectory = null): array
+    /**
+     * The list itself, switched on and off as config/modules.neon says, for
+     * a suite that has to ask each module what it is rather than only what it
+     * is called.
+     */
+    public static function declaredList(?string $rootDirectory = null): ModuleList
     {
         $rootDirectory ??= Bootstrap::rootDirectory();
 
-        return ModuleList::fromNeon($rootDirectory . '/config/modules.neon', $rootDirectory)->names();
+        return ModuleList::fromNeon($rootDirectory . '/config/modules.neon', $rootDirectory);
+    }
+
+    /** @return list<string> every declared module, switched on or not */
+    public static function declared(?string $rootDirectory = null): array
+    {
+        return self::declaredList($rootDirectory)->names();
     }
 
     /** Every declared module, switched on. */

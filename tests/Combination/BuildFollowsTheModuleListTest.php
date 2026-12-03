@@ -7,6 +7,9 @@ namespace Trilobit\Tests\Combination;
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use Trilobit\Core\Bootstrap;
+use Trilobit\Core\Module\Module;
+use Trilobit\Core\Module\ModuleList;
 
 /**
  * The combinations are made of the modules config/modules.neon declares, and
@@ -39,6 +42,23 @@ final class BuildFollowsTheModuleListTest extends TestCase
         } finally {
             FileSystem::delete($root);
         }
+    }
+
+    /**
+     * A module that is not built in is not switched on and off with the
+     * others. Every built-in module doubles the number of builds; an add-on
+     * is asked about in a build with it and one without, not in every
+     * combination of everything else - see BudgetTest for why.
+     */
+    public function testOnlyBuiltInModulesAreSwitchable(): void
+    {
+        $root = Bootstrap::rootDirectory();
+        $modules = ModuleList::of(['shop' => true, 'cms' => false], $root)->with(
+            Module::described('hello', $root, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'),
+            true,
+        );
+
+        self::assertSame(['cms', 'shop'], Build::switchableOf($modules));
     }
 
     /**

@@ -27,6 +27,37 @@ final class BudgetTest extends TestCase
     /** Seconds. From the test strategy: over this, the suite gets faster, not the budget bigger. */
     private const float BUDGET = 90.0;
 
+    /**
+     * How many builds the suite may make, as a count rather than as seconds.
+     *
+     * Every built-in module doubles the number of combinations: three make
+     * eight, four make sixteen, five would make thirty-two. Time grows with
+     * them, but slowly enough that the budget above would notice only when it
+     * was already far too late to choose differently. So the next module past
+     * sixteen builds is not simply added to the 2^n matrix - it is either an
+     * add-on, which is built once with it and once without, or the suite
+     * learns to pick the combinations that ask something new rather than all
+     * of them. Raising this number is not one of the options either.
+     */
+    private const int MAX_COMBINATIONS = 16;
+
+    public function testTheNumberOfCombinationsFitsItsBudget(): void
+    {
+        $combinations = count(iterator_to_array(Build::everyCombination()));
+
+        self::assertLessThanOrEqual(
+            self::MAX_COMBINATIONS,
+            $combinations,
+            sprintf(
+                '%d built-in modules make %d combinations, over a budget of %d. Do not add the next module to the 2^n matrix: '
+                . 'make it an add-on, built with it and without it, or make the suite choose its combinations - every built-in module doubles them.',
+                count(Build::switchable()),
+                $combinations,
+                self::MAX_COMBINATIONS,
+            ),
+        );
+    }
+
     public function testTheWholeSuiteFitsInItsBudget(): void
     {
         $elapsed = Clock::elapsed() ?? $this->measureAPassOfItsOwn();
