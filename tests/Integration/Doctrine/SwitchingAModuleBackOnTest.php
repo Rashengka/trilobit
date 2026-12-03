@@ -135,6 +135,6 @@ final class SwitchingAModuleBackOnTest extends TestCase
     /** @return array<string, bool> */
     private function everyModule(): array
     {
-        return Modules::allOn()->all();
+        return array_fill_keys(Modules::declared(), true);
     }
 }

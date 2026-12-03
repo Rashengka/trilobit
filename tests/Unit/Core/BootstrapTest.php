@@ -95,6 +95,23 @@ final class BootstrapTest extends TestCase
     }
 
     /**
+     * A caller may add static parameters of its own, and may not replace the
+     * ones the boot sets: those say which build this is, and one replaced
+     * from outside would be a container cached under a key that no longer
+     * describes it. Refused before anything is read or written.
+     */
+    public function testAStaticParameterTheBootSetsCannotBeReplacedByTheCaller(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('modules');
+
+        Bootstrap::configurator(
+            ModuleList::of([], Bootstrap::rootDirectory()),
+            staticParameters: ['modules' => []],
+        );
+    }
+
+    /**
      * config/local.neon belongs to whoever is running this and is in
      * .gitignore, so whether it is there says nothing about the code. It is
      * dropped from the comparison rather than asserted either way.

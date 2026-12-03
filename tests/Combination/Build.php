@@ -54,8 +54,9 @@ final class Build
      * Of $modules, the ones every combination switches on and off: the
      * built-in ones. Each of them doubles the number of builds, which is
      * affordable for the handful that ship in src/ and is not for every
-     * add-on somebody installs beside them. A module that is not built in is
-     * built with it and without it instead; see BudgetTest for the limit.
+     * add-on somebody installs beside them, so a module that is not built in
+     * is not switched by any combination. No build here has one in it; see
+     * BudgetTest for the limit.
      *
      * @return list<string>
      */

@@ -29,6 +29,30 @@ final readonly class ModuleList
     private const string CORE_NAMESPACE = 'Trilobit\\Core';
 
     /**
+     * Directories of the checkout that are something already, which no
+     * module may share, sit inside or sit around; see with().
+     */
+    private const array OCCUPIED_DIRECTORIES = ['config', 'var', 'www'];
+
+    /**
+     * Where Composer installs packages. A module may be one of them, in a
+     * package's own directory two levels under it, so vendor/ itself, what is
+     * around it and a directory one level under it - a vendor's whole
+     * namespace of packages - are refused.
+     */
+    private const string DEPENDENCY_DIRECTORY = 'vendor';
+
+    /** The keys of one module in the static parameter; see toParameter(). */
+    private const array PARAMETER_KEYS = [
+        'enabled' => 'bool',
+        'builtIn' => 'bool',
+        'directory' => 'string',
+        'namespace' => 'string',
+        'extension' => 'string',
+        'config' => 'string',
+    ];
+
+    /**
      * @param array<string, Module> $modules sorted by name
      * @param array<string, bool> $enabled sorted by name, the same keys
      */
@@ -102,6 +126,79 @@ final readonly class ModuleList
     }
 
     /**
+     * The list toParameter() was made from, made again through with(), so
+     * every check a module and a list make is made again - at compile time,
+     * where a wrong value stops the build with a sentence, rather than later.
+     *
+     * The shape is checked strictly: a module with a key missing, a key
+     * nobody reads or a value of another type is refused rather than read as
+     * far as it goes, because a value read as far as it goes is a module put
+     * together from part of what it said.
+     */
+    public static function fromParameter(mixed $value, string $rootDirectory): self
+    {
+        if (!is_array($value)) {
+            throw new \InvalidArgumentException(sprintf(
+                "The parameter 'modules' has to map every module's name to its switch and its descriptor; it is %s.",
+                get_debug_type($value),
+            ));
+        }
+
+        $list = self::of([], $rootDirectory);
+        foreach ($value as $name => $entry) {
+            if (!is_string($name)) {
+                throw new \InvalidArgumentException(sprintf(
+                    "The parameter 'modules' lists a module under %s, which is not a module name.",
+                    var_export($name, true),
+                ));
+            }
+
+            if (!is_array($entry)) {
+                throw new \InvalidArgumentException(sprintf(
+                    "The parameter 'modules' says '%s' is %s; a module is its switch and its descriptor (%s).",
+                    $name,
+                    get_debug_type($entry),
+                    implode(', ', array_keys(self::PARAMETER_KEYS)),
+                ));
+            }
+
+            $missing = array_diff_key(self::PARAMETER_KEYS, $entry);
+            $unknown = array_diff_key($entry, self::PARAMETER_KEYS);
+            if ($missing !== [] || $unknown !== []) {
+                throw new \InvalidArgumentException(sprintf(
+                    "The parameter 'modules' describes '%s' with %s; a module is described by exactly %s.",
+                    $name,
+                    implode('; ', [
+                        ...($missing === [] ? [] : ['no ' . implode(', ', array_keys($missing))]),
+                        ...($unknown === [] ? [] : ['the unknown ' . implode(', ', array_map(strval(...), array_keys($unknown)))]),
+                    ]),
+                    implode(', ', array_keys(self::PARAMETER_KEYS)),
+                ));
+            }
+
+            foreach (self::PARAMETER_KEYS as $key => $type) {
+                if (get_debug_type($entry[$key]) !== $type) {
+                    throw new \InvalidArgumentException(sprintf(
+                        "The parameter 'modules' gives '%s' a %s of type %s; it has to be %s.",
+                        $name,
+                        $key,
+                        get_debug_type($entry[$key]),
+                        $type,
+                    ));
+                }
+            }
+
+            /** @var array{enabled: bool, builtIn: bool, directory: string, namespace: string, extension: string, config: string} $entry */
+            $enabled = $entry['enabled'];
+            unset($entry['enabled']);
+
+            $list = $list->with(Module::fromParameter($name, $rootDirectory, $entry), $enabled);
+        }
+
+        return $list;
+    }
+
+    /**
      * The same list with one more module in it, switched on or not.
      *
      * The way a module that is not built in - one described rather than named
@@ -118,6 +215,12 @@ final readonly class ModuleList
      * run by directory and by namespace, so two modules overlapping in either
      * would each pick up part of the other. Only a whole segment counts:
      * addons/greeting is beside addons/greet, not inside it.
+     *
+     * The same holds for the directories of the checkout that are something
+     * already - its configuration, what the build writes and what the web
+     * server serves. vendor/ is taken as itself and one level down: a
+     * package Composer installed is a directory of its own two levels under
+     * it, vendor/<vendor>/<package>, and a module may be one.
      */
     public function with(Module $module, bool $enabled): self
     {
@@ -135,6 +238,25 @@ final readonly class ModuleList
                 $module->rootDirectory(),
                 $this->rootDirectory,
             ));
+        }
+
+        foreach ([...self::OCCUPIED_DIRECTORIES, self::DEPENDENCY_DIRECTORY] as $occupied) {
+            $refused = $occupied === self::DEPENDENCY_DIRECTORY
+                ? $this->overlaps($module->relativeDirectory(), $occupied, '/', inside: false)
+                    || (substr_count($module->relativeDirectory(), '/') === 1
+                        && $this->overlaps($module->relativeDirectory(), $occupied, '/'))
+                : $this->overlaps($module->relativeDirectory(), $occupied, '/');
+            if ($refused) {
+                throw new \InvalidArgumentException(sprintf(
+                    "Module '%s' lives in %s, which overlaps %s; that directory is the checkout's own, and a module %s.",
+                    $module->name,
+                    $module->relativeDirectory(),
+                    $occupied,
+                    $occupied === self::DEPENDENCY_DIRECTORY
+                        ? 'installed by Composer lives in a package\'s own directory under it, vendor/<vendor>/<package>'
+                        : 'can neither share it nor sit inside it or around it',
+                ));
+            }
         }
 
         $taken = [
@@ -183,31 +305,49 @@ final readonly class ModuleList
 
     /**
      * Whether $one and $other are the same path, or one is a whole-segment
-     * prefix of the other. Without regard to case: the filesystem a checkout
-     * most often sits on does not tell addons/hello from addons/Hello, and
-     * PHP does not tell Example\hello from Example\Hello.
+     * prefix of the other - or, with $inside false, whether they are the same
+     * or $one is around $other, with $one inside $other allowed. Without
+     * regard to case: the filesystem a checkout most often sits on does not
+     * tell addons/hello from addons/Hello, and PHP does not tell
+     * Example\hello from Example\Hello.
      */
-    private function overlaps(string $one, string $other, string $separator): bool
+    private function overlaps(string $one, string $other, string $separator, bool $inside = true): bool
     {
         $one = strtolower($one);
         $other = strtolower($other);
 
         return $one === $other
-            || str_starts_with($one, $other . $separator)
+            || ($inside && str_starts_with($one, $other . $separator))
             || str_starts_with($other, $one . $separator);
     }
 
     /**
-     * Names and switches only, which is what the boot hands the container as
-     * a static parameter and what the container's own list (core.modules) is
-     * put together again from - with of(), so as built-in modules. A described
-     * module has no way into that second list yet.
+     * What the boot hands the container as the static parameter `modules`,
+     * and what the container's own list (core.modules) is made from again
+     * with fromParameter(): every module, switched on or not, with its switch
+     * and its whole descriptor. Being a static parameter, it is part of the
+     * compiled container's cache key, so two builds that differ in where a
+     * module lives or what it is called by are two containers.
      *
-     * @return array<string, bool> every declared module, switched on or not
+     * @return array<string, array{enabled: bool, builtIn: bool, directory: string, namespace: string, extension: string, config: string}>
      */
-    public function all(): array
+    public function toParameter(): array
     {
-        return $this->enabled;
+        $parameter = [];
+        foreach ($this->modules as $name => $module) {
+            $parameter[$name] = ['enabled' => $this->enabled[$name], ...$module->toParameter()];
+        }
+
+        return $parameter;
+    }
+
+    /**
+     * The same modules, every one of them switched on and each still the
+     * module it was: a described one stays described.
+     */
+    public function allSwitchedOn(): self
+    {
+        return new self($this->modules, array_fill_keys(array_keys($this->modules), true), $this->rootDirectory);
     }
 
     /**

@@ -40,11 +40,9 @@ final class Modules
         return self::declaredList($rootDirectory)->names();
     }
 
-    /** Every declared module, switched on. */
+    /** Every declared module, switched on, each as it was declared. */
     public static function allOn(): ModuleList
     {
-        $rootDirectory = Bootstrap::rootDirectory();
-
-        return ModuleList::of(array_fill_keys(self::declared($rootDirectory), true), $rootDirectory);
+        return self::declaredList()->allSwitchedOn();
     }
 }

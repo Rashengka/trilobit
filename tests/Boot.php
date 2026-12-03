@@ -124,15 +124,16 @@ final class Boot
         // turned away here rather than at the socket.
         KeepingUnitTestsAwayFromTheDatabase::refuse('a built application container');
 
-        $configurator = Bootstrap::configurator($modules, $environment, $cookies);
-        // A build is cached by its static parameters, so this one makes the
+        // Handed to the boot rather than added to what it returns, so that a
+        // module's file is given them for its includes as every other file is.
+        // A build is cached by its static parameters, so sourceHash makes the
         // cache key say which code the container was compiled from as well as
         // which configuration; see takeTheSourceAsItIsNow() for why the
         // framework's own check is not enough on a working copy.
-        $configurator->addStaticParameters(['sourceHash' => self::takeTheSourceAsItIsNow()]);
-        if ($tempDirectory !== null) {
-            $configurator->setTempDirectory($tempDirectory);
-        }
+        $configurator = Bootstrap::configurator($modules, $environment, $cookies, [
+            'sourceHash' => self::takeTheSourceAsItIsNow(),
+            ...($tempDirectory !== null ? ['tempDir' => $tempDirectory] : []),
+        ]);
         $configurator->addConfig([
             'assets' => [
                 'mapping' => [

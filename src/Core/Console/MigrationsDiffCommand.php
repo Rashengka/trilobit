@@ -47,12 +47,10 @@ use Trilobit\Core\Module\ModuleList;
 )]
 final class MigrationsDiffCommand extends Command
 {
-    /**
-     * A migrations namespace is the module's namespace and nothing deeper, so
-     * that one directory holds one module's migrations and the module a
-     * migration belongs to can be read off its name.
-     */
-    private const string NAMESPACE_PATTERN = '#^Trilobit\\\\([A-Z][A-Za-z0-9]*)\\\\Migrations$#';
+    /** Where Core's migrations are. Core is not a module, so it is not in the list. */
+    private const string CORE_MIGRATIONS = 'Trilobit\\Core\\Migrations';
+
+    private const string CORE = 'core';
 
     private readonly DiffCommand $generator;
 
@@ -77,20 +75,28 @@ final class MigrationsDiffCommand extends Command
 
     /**
      * The regular expression restricting a diff for $namespace to the tables
-     * of the module it names, or null when it names no module.
+     * of the module whose migrations it is, or null when it is no module's in
+     * $modules.
+     *
+     * The module is looked up rather than its name read off the namespace,
+     * because a described module's namespace is whatever its descriptor says
+     * and need not contain its name. Compared without regard to case, as PHP
+     * compares namespaces.
      *
      * Doctrine takes this as --filter-expression and applies it to both sides
      * of the comparison, which is what is wanted: the module's tables as the
      * mapping has them against the module's tables as the database has them,
      * and nothing else in either.
      */
-    public static function filterFor(string $namespace): ?string
+    public static function filterFor(string $namespace, ModuleList $modules): ?string
     {
-        if (preg_match(self::NAMESPACE_PATTERN, $namespace, $match) !== 1) {
-            return null;
+        foreach (self::owners($modules) as $migrations => $name) {
+            if (strcasecmp($migrations, $namespace) === 0) {
+                return '/^' . preg_quote(TableName::prefixOf($name), '/') . '/';
+            }
         }
 
-        return '/^' . preg_quote(TableName::prefixOf(strtolower($match[1])), '/') . '/';
+        return null;
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -113,7 +119,7 @@ final class MigrationsDiffCommand extends Command
         }
 
         $namespace = $input->getOption('namespace');
-        $filter = is_string($namespace) ? self::filterFor($namespace) : null;
+        $filter = is_string($namespace) ? self::filterFor($namespace, $this->modules) : null;
 
         if ($filter === null) {
             $style->error(
@@ -122,8 +128,10 @@ final class MigrationsDiffCommand extends Command
                     : '--namespace is required and has to name the migrations of one module.',
             );
             $style->writeln(
-                'A migration belongs to exactly one module and is generated into that module\'s own namespace, '
-                . 'which is the word Trilobit, the module\'s name with a capital letter, and Migrations.',
+                sprintf(
+                    'A migration belongs to exactly one module and is generated into that module\'s namespace and Migrations: %s.',
+                    implode(', ', array_keys(self::owners($this->modules))),
+                ),
             );
 
             return self::FAILURE;
@@ -148,5 +156,22 @@ final class MigrationsDiffCommand extends Command
         $this->generator->setDefinition($this->getDefinition());
 
         return $this->generator->run($input, $output);
+    }
+
+    /**
+     * Every namespace a migration of this build may be generated into: a
+     * module's namespace and `Migrations`, nothing deeper, so that one
+     * directory holds one module's migrations.
+     *
+     * @return array<string, string> migrations namespace => the name whose tables they are
+     */
+    private static function owners(ModuleList $modules): array
+    {
+        $owners = [self::CORE_MIGRATIONS => self::CORE];
+        foreach ($modules->modules() as $module) {
+            $owners[$module->namespace() . '\\Migrations'] = $module->name;
+        }
+
+        return $owners;
     }
 }

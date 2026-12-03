@@ -15,6 +15,7 @@ use Trilobit\Core\Config\EditorLinks;
 use Trilobit\Core\Config\Environment;
 use Trilobit\Core\Config\Mode;
 use Trilobit\Core\Config\TracyScrubber;
+use Trilobit\Core\Module\Module;
 use Trilobit\Core\Module\ModuleConfiguration;
 use Trilobit\Core\Module\ModuleList;
 
@@ -43,6 +44,9 @@ use Trilobit\Core\Module\ModuleList;
  */
 final class Bootstrap
 {
+    /** The static parameters the boot sets itself and a caller may not; see configurator(). */
+    private const array OWN_PARAMETERS = ['rootDir', 'wwwDir', 'appDir', 'modules', 'mode', 'configHash', 'debugSecretTooShort'];
+
     public static function boot(?ModuleList $modules = null): Container
     {
         return self::configurator($modules)->createContainer();
@@ -64,12 +68,26 @@ final class Bootstrap
      * @param array<mixed>|null $cookies the request's cookies, which on
      *     staging decide debug mode; by default $_COOKIE, which a console does
      *     not have, so a command run on staging is built as production is.
+     * @param array<string, mixed> $staticParameters static parameters of the
+     *     caller's own, added before any module's file is read so that its
+     *     includes may name them as every other file's may - `tempDir`
+     *     among them, for a caller compiling somewhere other than var/tmp.
+     *     One the boot sets itself is refused; it says which build this is.
      */
     public static function configurator(
         ?ModuleList $modules = null,
         ?Environment $environment = null,
         ?array $cookies = null,
+        array $staticParameters = [],
     ): Configurator {
+        $taken = array_intersect_key($staticParameters, array_flip(self::OWN_PARAMETERS));
+        if ($taken !== []) {
+            throw new \InvalidArgumentException(sprintf(
+                'The boot sets %s itself, so a caller may not; they say which build this is, and the compiled container is cached by them.',
+                implode(', ', array_keys($taken)),
+            ));
+        }
+
         $root = $modules?->rootDirectory() ?? self::rootDirectory();
         $modules ??= ModuleList::fromNeon($root . '/config/modules.neon', $root);
         $environment ??= Environment::load($root . '/.env');
@@ -137,7 +155,12 @@ final class Bootstrap
             // compiled container is cached by its static parameters: two
             // builds that differ only in which modules are on have to be two
             // cached containers, not one.
-            'modules' => $modules->all(),
+            //
+            // Every module with its whole descriptor rather than only its
+            // name, so that the container's own list is made of the same
+            // modules - a described one stays described - and a change to
+            // where a module lives is a change to the key.
+            'modules' => $modules->toParameter(),
             // Which of the three deployments this is, for the parts inside the
             // container that ask. Static for the same reason as the modules:
             // what it decides is compiled in - the style guide's routes are
@@ -163,6 +186,7 @@ final class Bootstrap
             'debugSecretTooShort' => $misconfiguration !== null,
         ];
         $configurator->addStaticParameters($parameters);
+        $configurator->addStaticParameters($staticParameters);
         // The environment is deliberately not a parameter. Nothing read it,
         // and the debug bar's container panel prints every parameter as it
         // is, passwords included, with nothing in between that could hide
@@ -180,34 +204,30 @@ final class Bootstrap
         // Which file is a module's is taken from the module, never from the
         // path: a descriptor may name any file in the module's directory, and
         // one recognised by its path would turn a shared file of the same path
-        // into a module's wherever it appears. The order is the one
-        // configurationFiles() gives - shared, modules, local - and the hash
-        // above is still taken over those files.
+        // into a module's wherever it appears. The order is loadOrder()'s,
+        // which configurationFiles() reads as well - shared, modules, local -
+        // and the hash above is still taken over those files.
         //
         // Read means parsed: every request now parses the enabled modules'
         // files before the framework looks for a cached container, where they
         // used to be only hashed. It is cheap for three files, and it grows
         // with every add-on.
-        foreach (self::sharedFiles($root) as $file) {
-            $configurator->addConfig($file);
-        }
-
         $moduleFiles = [];
-        foreach ($modules->enabled() as $module) {
+        foreach (self::loadOrder($modules) as $source) {
+            if (!$source instanceof Module) {
+                $configurator->addConfig($source);
+
+                continue;
+            }
+
             // Every static parameter set so far - the framework's defaults
-            // (vendorDir, tempDir, debugMode and the rest) as well as the ones
-            // above - which is what the framework gives any other file. One
-            // added to the configurator after this method returns, as a suite
-            // does, reaches the other files and not these.
-            $configuration = ModuleConfiguration::load($module, $configurator->staticParameters());
+            // (vendorDir, tempDir, debugMode and the rest), the ones above and
+            // the caller's - which is what the framework gives any other file.
+            $configuration = ModuleConfiguration::load($source, $configurator->staticParameters());
             foreach ($configuration->sections() as $section) {
                 $configurator->addConfig($section);
             }
             $moduleFiles = [...$moduleFiles, ...$configuration->files()];
-        }
-
-        foreach (self::localFiles($root) as $file) {
-            $configurator->addConfig($file);
         }
 
         // A second safeguard, not the guard. A change to a module's file or to
@@ -291,14 +311,26 @@ final class Bootstrap
      */
     public static function configurationFiles(ModuleList $modules): array
     {
+        return array_map(
+            static fn(string|Module $source): string => $source instanceof Module ? $source->configFile() : $source,
+            self::loadOrder($modules),
+        );
+    }
+
+    /**
+     * What a build made of $modules is assembled from, in the order it is
+     * loaded: a file handed to the framework by path, or a module whose file
+     * the boot reads itself. The one place the order is written down, so the
+     * files the boot loads and the files the cache key is taken over cannot
+     * come to disagree.
+     *
+     * @return list<string|Module>
+     */
+    private static function loadOrder(ModuleList $modules): array
+    {
         $root = $modules->rootDirectory();
 
-        $files = self::sharedFiles($root);
-        foreach ($modules->enabled() as $module) {
-            $files[] = $module->configFile();
-        }
-
-        return [...$files, ...self::localFiles($root)];
+        return [...self::sharedFiles($root), ...$modules->enabled(), ...self::localFiles($root)];
     }
 
     /** @return list<string> the files every build loads first: the shared one and the application's own */

@@ -95,7 +95,18 @@ namespace; today only the test suites make one. Either way Core holds no list of
 modules and no condition on one being enabled. The name is also the prefix of
 the module's services and of its tables, so two modules of one name are
 refused - as are two whose directories or namespaces are the same or one
-inside the other, Core's included, compared without regard to case.
+inside the other, Core's included, compared without regard to case. `core`,
+`app` and `styleguide` are not module names, because Core, the application
+and the style guide already answer to them. No module may share, sit inside
+or sit around `config/`, `var/` or `www/`. `vendor/` is refused as itself and
+one level down, which is a vendor's whole namespace of packages, so a module
+may live in a package's own directory, `vendor/<vendor>/<package>`.
+
+The boot hands the compiled container every module with its switch and its
+whole descriptor, as the static parameter `modules`, and the container's own
+list of modules is read back from it with every check made again. A module
+described rather than built in is therefore the same module inside the
+container, and where it lives is part of the container's cache key.
 
 In a module's configuration file `%module.dir%` stands for that module's own
 directory, which is how the three modules name their presenters, entities and
@@ -1888,7 +1899,9 @@ Doctrine's own `--namespace` decides which directory the file is written to and
 nothing else, so a migration asked for in one module's namespace would be
 written with every table in the mapping in it - including tables belonging to
 modules that could later be switched off. The namespace picks the comparison
-too, through the table prefix the module owns.
+too, through the table prefix the module owns: it has to be the namespace of a
+module in the build followed by `Migrations`, or `Trilobit\Core\Migrations`
+for Core, compared without regard to case.
 
 What comes out is committed as it came out. A description and a docblock are
 added by hand; the statements, their order and the class name are not touched.
