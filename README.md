@@ -133,6 +133,14 @@ Core's own contribution. Against that stands review of the installation's
 configuration, as review of a module's code stands against a module
 registering a service under another module's prefix.
 
+A module's templates reach Core's layout by name, not by a path:
+`{layout core('front')}` means the same file from wherever the module lives,
+because `core()` (`Trilobit\Core\Presentation\Layout\CoreLayouts`) hands back
+an absolute path. What a module may fill in it is the blocks `content` and
+`scripts`; a module's own `scripts` keeps the shared bundle with
+`{include parent}`. The architecture suite fails if a declared module extends
+a layout by a path that leads out of the module.
+
 After changing the file, run `bin/trilobit app:warmup`. It rewrites
 `var/build/modules.json` - each enabled module's descriptor: `name`,
 `namespace`, `directory`, `extension`, `config` (relative to the root) and

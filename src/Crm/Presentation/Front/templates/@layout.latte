@@ -1,6 +1,6 @@
-{layout '../../../../Core/Presentation/Front/templates/@layout.latte'}
+{layout core('front')}
 
-{* Every page under Crm:Front inherits this without asking for it by name -
+{* Every page under Crm:Front inherits this without naming it -
    Nette finds it by walking up from the presenter's own directory before it
    ever reaches Core's layout, see FrontPresenter::formatLayoutTemplateFiles().
    {block content} is left alone here and reaches Core's layout unchanged; only
