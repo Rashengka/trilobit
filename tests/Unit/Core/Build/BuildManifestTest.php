@@ -8,6 +8,7 @@ use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Build\BuildManifest;
+use Trilobit\Core\Module\Module;
 use Trilobit\Core\Module\ModuleList;
 
 /**
@@ -35,20 +36,69 @@ final class BuildManifestTest extends TestCase
         FileSystem::delete($this->root);
     }
 
+    /**
+     * The modules are invented rather than the real ones: a Core suite may not
+     * name a module's classes, and the claim is about what a descriptor says,
+     * not about any module in particular.
+     */
     public function testTheManifestListsExactlyTheEnabledModules(): void
     {
-        $manifest = $this->manifest(['shop' => true, 'cms' => false, 'crm' => true]);
+        $manifest = $this->manifest(['widget' => true, 'gadget' => false, 'sprocket' => true]);
 
-        /** @var array{modules: list<array{name: string, namespace: string, directory: string}>} $decoded */
+        /** @var array{modules: list<array<string, mixed>>} $decoded */
         $decoded = json_decode($manifest->modulesJson(), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertSame(
             [
-                ['name' => 'crm', 'namespace' => 'Trilobit\Crm', 'directory' => 'src/Crm'],
-                ['name' => 'shop', 'namespace' => 'Trilobit\Shop', 'directory' => 'src/Shop'],
+                [
+                    'name' => 'sprocket',
+                    'namespace' => 'Trilobit\Sprocket',
+                    'directory' => 'src/Sprocket',
+                    'extension' => 'Trilobit\Sprocket\DI\SprocketExtension',
+                    'config' => 'src/Sprocket/config/services.neon',
+                    'builtIn' => true,
+                ],
+                [
+                    'name' => 'widget',
+                    'namespace' => 'Trilobit\Widget',
+                    'directory' => 'src/Widget',
+                    'extension' => 'Trilobit\Widget\DI\WidgetExtension',
+                    'config' => 'src/Widget/config/services.neon',
+                    'builtIn' => true,
+                ],
             ],
             $decoded['modules'],
         );
+    }
+
+    /**
+     * A described module is written down as its descriptor says, not as its
+     * name would imply - the asset build reads its entry point from the
+     * directory given here, and a directory derived from the name would be
+     * one the module is not in.
+     */
+    public function testADescribedModuleIsWrittenDownAsItIsDescribed(): void
+    {
+        $manifest = new BuildManifest(ModuleList::of([], $this->root)->with(
+            Module::described('hello', $this->root, 'addons/greeting', 'Example\Greeting', 'Example\Greeting\GreetingExtension', 'wiring.neon'),
+            true,
+        ));
+
+        /** @var array{modules: list<array<string, mixed>>} $decoded */
+        $decoded = json_decode($manifest->modulesJson(), true, flags: JSON_THROW_ON_ERROR);
+
+        self::assertSame(
+            [[
+                'name' => 'hello',
+                'namespace' => 'Example\Greeting',
+                'directory' => 'addons/greeting',
+                'extension' => 'Example\Greeting\GreetingExtension',
+                'config' => 'addons/greeting/wiring.neon',
+                'builtIn' => false,
+            ]],
+            $decoded['modules'],
+        );
+        self::assertStringContainsString('@source "../../addons/greeting";', $manifest->sourcesCss());
     }
 
     public function testAModuleThatIsSwitchedOffIsNowhereInTheManifest(): void

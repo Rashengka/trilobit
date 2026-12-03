@@ -42,6 +42,12 @@ final readonly class BuildManifest
         return $this->modules->rootDirectory() . '/' . self::DIRECTORY;
     }
 
+    /**
+     * Each enabled module as its descriptor says it is - the directory, the
+     * namespace, the extension and the configuration file, the paths relative
+     * to the root - and whether it is built in, so that nothing reading this
+     * has to know the convention a built-in module is found by.
+     */
     public function modulesJson(): string
     {
         $modules = array_map(
@@ -49,6 +55,9 @@ final readonly class BuildManifest
                 'name' => $module->name,
                 'namespace' => $module->namespace(),
                 'directory' => $module->relativeDirectory(),
+                'extension' => $module->extensionClass(),
+                'config' => $module->relativeConfigFile(),
+                'builtIn' => $module->isBuiltIn(),
             ],
             $this->modules->enabled(),
         );
