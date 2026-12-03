@@ -113,8 +113,9 @@ deptrac:
     # Not ours is told by two things, and both are needed: a namespace other
     # than Trilobit's, and a file outside the trees this analyses. A module
     # outside src/ has a namespace of its own, so the namespace alone would
-    # take it for a library - and every layer may depend on a library, Core
-    # included.
+    # put it in this layer as well as in its own. This layer may depend on
+    # nothing, so every use the module makes of Core - or of its own classes -
+    # would then be reported as a library reaching into the application.
     - name: Vendor
       collectors:
         - type: bool

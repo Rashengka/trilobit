@@ -69,11 +69,31 @@ final class TheSuiteKeysItsBuildsByTheAddOnsCodeTooTest extends TestCase
         self::assertNotSame($before, Boot::hashOfTheSourceIn($this->root));
     }
 
-    /** A copy of the checkout made of src/ alone - as a suite makes one - is still a source to key by. */
-    public function testATreeWithoutAddOnsIsHashed(): void
+    /**
+     * A copy of the checkout made of src/ alone - as a suite makes one - is
+     * still a source to key by, and the add-ons arriving in it are a change
+     * to its key.
+     */
+    public function testATreeWithoutAddOnsIsKeyedByItsSourceAlone(): void
     {
         FileSystem::delete($this->root . '/tests');
+        $withoutAddOns = Boot::hashOfTheSourceIn($this->root);
 
-        self::assertNotSame('', Boot::hashOfTheSourceIn($this->root));
+        FileSystem::write($this->root . '/' . AddOns::HELLO_DIRECTORY . '/src/Thing.php', "<?php\n");
+
+        self::assertNotSame($withoutAddOns, Boot::hashOfTheSourceIn($this->root));
+    }
+
+    /**
+     * A tree without src/ is not a checkout, and a key made of nothing would
+     * be the one every such tree shares. It is refused instead.
+     */
+    public function testATreeWithoutSrcIsRefused(): void
+    {
+        FileSystem::delete($this->root . '/src');
+
+        $this->expectException(\UnexpectedValueException::class);
+
+        Boot::hashOfTheSourceIn($this->root);
     }
 }

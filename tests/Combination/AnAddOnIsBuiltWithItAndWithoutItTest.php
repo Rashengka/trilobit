@@ -12,6 +12,7 @@ use Nette\DI\Container;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Build\BuildManifest;
+use Trilobit\Core\Content\ReservedSegments;
 use Trilobit\Core\DI\CoreExtension;
 use Trilobit\Core\Module\ContributionOwners;
 use Trilobit\Core\Module\ModuleList;
@@ -29,7 +30,8 @@ use Trilobit\Tests\Modules;
  * else - every module doubles the number of builds, see BudgetTest - so it
  * is asked about here in two builds: every declared module with it, and the
  * same modules without it. What the first has, the second must not. The
- * router is asked of a third, with the add-on listed and switched off.
+ * reservation of its address is asked of a third, with the add-on listed and
+ * switched off.
  *
  * The migrations and the tables of the same module are asked about in
  * Trilobit\Tests\Integration\Doctrine\AnAddOnMigratesItsOwnTablesTest, because
@@ -90,15 +92,30 @@ final class AnAddOnIsBuiltWithItAndWithoutItTest extends TestCase
     }
 
     /**
-     * Asked of the add-on listed and switched off rather than absent: its
-     * name is then reserved, as every listed module's is, so a path nobody
-     * routes comes back as null instead of being looked up as content - which
-     * is what a build that has never heard of it does with /hello, as with
-     * any other path.
+     * Listed and switched off, the add-on's name is reserved, as every listed
+     * module's is, so its address is never looked up as content: nobody
+     * routes /hello in that build, and no page could be put there. The
+     * reservation is asked about directly, because the router alone answers
+     * null for a reserved segment and for a path the content registry happens
+     * not to have, and only the first is the claim.
      */
-    public function testTheRouterDoesNotRouteItsAddressWhenItIsSwitchedOff(): void
+    public function testItsAddressIsReservedWhenItIsSwitchedOff(): void
     {
+        self::assertTrue(
+            $this->switchedOff()->getByType(ReservedSegments::class)->isReserved('hello'),
+            'the name of a listed, switched-off add-on is not reserved',
+        );
         self::assertNull(Build::match($this->switchedOff(), '/hello'));
+    }
+
+    /**
+     * A build that has never heard of the add-on reserves nothing for it:
+     * /hello is an address like any other there. Without this, a list of
+     * reservations that held every word would pass the test above.
+     */
+    public function testItsAddressIsNotReservedWithoutIt(): void
+    {
+        self::assertFalse($this->without()->getByType(ReservedSegments::class)->isReserved('hello'));
     }
 
     public function testItsPageIsDrawnInsideCoresFrontLayout(): void

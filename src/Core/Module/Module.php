@@ -120,7 +120,7 @@ final readonly class Module
      * under the root. Whether it overlaps another module is checked by the
      * list it joins; see ModuleList::with().
      *
-     * @param string $relativeDirectory relative to $rootDirectory, e.g. "addons/hello"
+     * @param string $relativeDirectory relative to $rootDirectory, e.g. "addons/thing"
      * @param string $configFile relative to the module's own directory
      */
     public static function described(

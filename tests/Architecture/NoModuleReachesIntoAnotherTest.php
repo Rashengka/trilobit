@@ -8,6 +8,7 @@ use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Yaml;
+use Trilobit\Tests\AddOns;
 
 /**
  * The rule the whole idea of a switchable module rests on, checked by running
@@ -27,6 +28,9 @@ use Symfony\Component\Yaml\Yaml;
 #[CoversNothing]
 final class NoModuleReachesIntoAnotherTest extends TestCase
 {
+    /** Where the suite's add-on lives (Trilobit\Tests\AddOns), which the ruleset collects as a module of its own. */
+    private const string ADD_ON = AddOns::HELLO_DIRECTORY;
+
     public function testAModuleImportingAnotherModulesClassIsAViolation(): void
     {
         $report = $this->analyse([
@@ -58,6 +62,54 @@ final class NoModuleReachesIntoAnotherTest extends TestCase
     }
 
     /**
+     * Core may not know a module that lives outside src/ in a namespace of
+     * its own, any more than one under src/. Such a module's namespace is not
+     * Trilobit's, so a ruleset telling "ours" from a library by namespace
+     * alone would take it for a library, which Core may use.
+     */
+    public function testCoreImportingAnAddOnsClassIsAViolation(): void
+    {
+        $report = $this->analyse([
+            self::ADD_ON . '/src/Thing.php' => "<?php\n\nnamespace Hello;\n\nfinal class Thing {}\n",
+            'src/Core/Reacher.php' => "<?php\n\nnamespace Trilobit\\Core;\n\nuse Hello\\Thing;\n\n"
+                . "final class Reacher\n{\n    public function reach(): ?Thing\n    {\n        return null;\n    }\n}\n",
+        ]);
+
+        self::assertSame(1, $report['Violations'] ?? null, 'the ruleset lets Core reach into a module outside src/');
+    }
+
+    /** A module outside src/ is held to what a module is held to: no other module. */
+    public function testAnAddOnImportingAModulesClassIsAViolation(): void
+    {
+        $report = $this->analyse([
+            'src/Shop/Thing.php' => "<?php\n\nnamespace Trilobit\\Shop;\n\nfinal class Thing {}\n",
+            self::ADD_ON . '/src/Reacher.php' => "<?php\n\nnamespace Hello;\n\nuse Trilobit\\Shop\\Thing;\n\n"
+                . "final class Reacher\n{\n    public function reach(): ?Thing\n    {\n        return null;\n    }\n}\n",
+        ]);
+
+        self::assertSame(1, $report['Violations'] ?? null, 'the ruleset lets a module outside src/ reach into another module');
+    }
+
+    /**
+     * The same module using Core and its own classes is clean - so the two
+     * above are about the reach, and a ruleset that reported every class
+     * outside src/ would fail here.
+     */
+    public function testAnAddOnUsingCoreAndItselfIsClean(): void
+    {
+        $report = $this->analyse([
+            'src/Core/Thing.php' => "<?php\n\nnamespace Trilobit\\Core;\n\nfinal class Thing {}\n",
+            self::ADD_ON . '/src/Own.php' => "<?php\n\nnamespace Hello;\n\nfinal class Own {}\n",
+            self::ADD_ON . '/src/Reacher.php' => "<?php\n\nnamespace Hello;\n\nuse Trilobit\\Core\\Thing;\n\n"
+                . "final class Reacher\n{\n    public function reach(): ?Thing\n    {\n        return null;\n    }\n\n"
+                . "    public function own(): ?Own\n    {\n        return null;\n    }\n}\n",
+        ]);
+
+        self::assertSame(0, $report['Violations'] ?? null);
+        self::assertSame(0, $report['Uncovered'] ?? null);
+    }
+
+    /**
      * @param array<string, string> $tree file under the temporary root => its source
      * @return array<string, int>
      */
@@ -70,10 +122,13 @@ final class NoModuleReachesIntoAnotherTest extends TestCase
         self::assertIsArray($configuration);
         self::assertIsArray($configuration['deptrac'] ?? null);
 
-        // The only change to the project's own ruleset: where to look. The
-        // suites are not in this tree, so the layer collecting them would
-        // report an uncovered path it cannot see.
-        $configuration['deptrac']['paths'] = ['./src'];
+        // The only change to the project's own ruleset: where to look - the
+        // top-level directories of the tree written here, and nothing of the
+        // repository's.
+        $configuration['deptrac']['paths'] = array_values(array_unique(array_map(
+            static fn(string $path): string => './' . explode('/', $path)[0],
+            array_keys($tree),
+        )));
 
         FileSystem::write($directory . '/deptrac.yaml', Yaml::dump($configuration, 8));
         foreach ($tree as $path => $source) {

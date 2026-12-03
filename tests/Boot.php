@@ -62,11 +62,14 @@ final class Boot
 
     /**
      * The code a build of the suite is compiled from, relative to the root:
-     * the application's, and the add-ons the suite describes outside src/
-     * (Trilobit\Tests\AddOns), whose classes a build compiles in as much as
-     * any module's.
+     * the application's, which a checkout always has, and the add-ons the
+     * suite describes outside src/ (Trilobit\Tests\AddOns), whose classes a
+     * build compiles in as much as any module's, and which a copy of the
+     * checkout made of src/ alone does not have.
      */
-    private const array SOURCE_DIRECTORIES = ['src', 'tests/Fixtures/addons'];
+    private const string SOURCE_DIRECTORY = 'src';
+
+    private const string ADD_ON_DIRECTORY = 'tests/Fixtures/addons';
 
     private static bool $handlersTaken = false;
 
@@ -197,7 +200,7 @@ final class Boot
      * and both read as a fault in the code under test rather than in a cache.
      *
      * So the suite keys its builds by the contents of src/ as well - and of
-     * the add-ons it describes, see SOURCE_DIRECTORIES. It is
+     * the add-ons it describes, see ADD_ON_DIRECTORY. It is
      * taken once, when the process starts - tests/bootstrap.php calls this
      * before any test has loaded anything - because that is the code this
      * process compiles from; a value taken again at each build would be the
@@ -219,19 +222,21 @@ final class Boot
 
     /**
      * What the code under $root that a build is compiled from says, as one
-     * value: every file of SOURCE_DIRECTORIES that is there, by its path from
-     * the root and its contents. A directory that is not there is skipped
-     * rather than refused - a copy of the checkout made of src/ alone is
-     * still a source to compile from.
+     * value: every file under src/ and under the add-ons' directory, by its
+     * path from the root and its contents. A missing add-ons' directory is
+     * skipped - a copy of the checkout made of src/ alone is still a source
+     * to compile from - and a missing src/ is refused, as a tree that is not
+     * a checkout.
      */
     public static function hashOfTheSourceIn(string $root): string
     {
-        $files = [];
-        foreach (self::SOURCE_DIRECTORIES as $directory) {
-            if (!is_dir($root . '/' . $directory)) {
-                continue;
-            }
+        $directories = [self::SOURCE_DIRECTORY];
+        if (is_dir($root . '/' . self::ADD_ON_DIRECTORY)) {
+            $directories[] = self::ADD_ON_DIRECTORY;
+        }
 
+        $files = [];
+        foreach ($directories as $directory) {
             $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $directory, FilesystemIterator::SKIP_DOTS));
             foreach ($iterator as $file) {
                 if ($file instanceof SplFileInfo && $file->isFile()) {
