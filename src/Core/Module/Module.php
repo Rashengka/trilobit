@@ -42,7 +42,15 @@ final readonly class Module
      * a namespace segment at once. Refusing anything else here is cheaper than
      * discovering half way through a compile that a name was a path fragment.
      */
-    private const string NAME_PATTERN = '#^[a-z][a-z0-9]*$#';
+    private const string NAME_PATTERN = '#^[a-z][a-z0-9]*\z#';
+
+    /**
+     * Names something other than a module already answers to: Core's
+     * service and table prefix, the application's, and the style guide's
+     * segment of an address. A module of one of them would be registered
+     * over what is there.
+     */
+    private const array RESERVED_NAMES = ['core', 'app', 'styleguide'];
 
     /**
      * One segment of a path inside a directory. The path is written one way
@@ -51,10 +59,10 @@ final readonly class Module
      * the same place a second way, and a module some tools find under one
      * spelling and others under another is a module half of them do not find.
      */
-    private const string SEGMENT_PATTERN = '#^[A-Za-z0-9_][A-Za-z0-9_.-]*$#';
+    private const string SEGMENT_PATTERN = '#^[A-Za-z0-9_][A-Za-z0-9_.-]*\z#';
 
     /** A namespace or a class name, written without the leading separator. */
-    private const string PHP_NAME_PATTERN = '#^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$#';
+    private const string PHP_NAME_PATTERN = '#^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*\z#';
 
     /**
      * @param string $relativeDirectory relative to $rootDirectory
@@ -143,6 +151,67 @@ final readonly class Module
         }
 
         return new self($name, $rootDirectory, $relativeDirectory, $namespace, $extensionClass, $configFile, false);
+    }
+
+    /**
+     * The module as the boot hands it to the container in the static
+     * parameter `modules`: everything it was described by, as written - the
+     * directory relative to the root, the configuration file relative to the
+     * module. A built-in module carries the values its name leads to, so the
+     * parameter says the same thing about every module, and two builds that
+     * differ in where a module lives differ in it.
+     *
+     * @return array{builtIn: bool, directory: string, namespace: string, extension: string, config: string}
+     */
+    public function toParameter(): array
+    {
+        return [
+            'builtIn' => $this->builtIn,
+            'directory' => $this->relativeDirectory,
+            'namespace' => $this->namespace,
+            'extension' => $this->extensionClass,
+            'config' => $this->configFile,
+        ];
+    }
+
+    /**
+     * The module toParameter() was made from, made the same way again: a
+     * built-in one by its name, a described one by its descriptor, so every
+     * check either of them makes is made again. A module said to be built in
+     * whose values are not the ones its name leads to is refused rather than
+     * put back where the name leads.
+     *
+     * @param array{builtIn: bool, directory: string, namespace: string, extension: string, config: string} $value
+     */
+    public static function fromParameter(string $name, string $rootDirectory, array $value): self
+    {
+        if (!$value['builtIn']) {
+            return self::described(
+                $name,
+                $rootDirectory,
+                $value['directory'],
+                $value['namespace'],
+                $value['extension'],
+                $value['config'],
+            );
+        }
+
+        // Compared regardless of the order of the keys: a configuration file
+        // merged into the parameter may hand them back in another one.
+        $module = self::named($name, $rootDirectory);
+        $expected = $module->toParameter();
+        ksort($expected);
+        ksort($value);
+        if ($expected !== $value) {
+            throw new \InvalidArgumentException(sprintf(
+                "Module '%s' is said to be built in, but is described as something other than what its name leads to (%s in %s); a module that does not follow the convention is described, not built in.",
+                $name,
+                $module->namespace,
+                $module->relativeDirectory,
+            ));
+        }
+
+        return $module;
     }
 
     /**
@@ -235,6 +304,14 @@ final readonly class Module
             throw new \InvalidArgumentException(sprintf(
                 "'%s' is not a module name; a module name is one lower-case word starting with a letter.",
                 $name,
+            ));
+        }
+
+        if (in_array($name, self::RESERVED_NAMES, true)) {
+            throw new \InvalidArgumentException(sprintf(
+                "'%s' cannot be a module name; %s are taken by Core, the application and the style guide.",
+                $name,
+                implode(', ', self::RESERVED_NAMES),
             ));
         }
     }

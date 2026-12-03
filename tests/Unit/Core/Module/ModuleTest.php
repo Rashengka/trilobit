@@ -64,6 +64,39 @@ final class ModuleTest extends TestCase
         yield 'walking up the tree' => ['..'];
         yield 'starting with a digit' => ['2shop'];
         yield 'with a space' => ['web shop'];
+        // A pattern ending in `$` lets one trailing newline through.
+        yield 'with a trailing newline' => ["shop\n"];
+    }
+
+    /**
+     * Core, the application and the style guide already answer to these
+     * names: as a service prefix, as a table prefix or as a segment of an
+     * address. A module of the same name would be registered over them.
+     */
+    #[DataProvider('reservedNames')]
+    public function testANameThatIsAlreadyTakenIsRefused(string $name): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'" . $name . "'");
+
+        Module::named($name, self::ROOT);
+    }
+
+    #[DataProvider('reservedNames')]
+    public function testANameThatIsAlreadyTakenIsRefusedToADescribedModuleToo(string $name): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'" . $name . "'");
+
+        Module::described($name, self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reservedNames(): iterable
+    {
+        yield 'core' => ['core'];
+        yield 'app' => ['app'];
+        yield 'styleguide' => ['styleguide'];
     }
 
     public function testAModuleNamedByTheConventionIsBuiltIn(): void
@@ -155,6 +188,7 @@ final class ModuleTest extends TestCase
         yield 'with a trailing separator' => ['addons/hello/'];
         yield 'with a backslash' => ['addons\hello'];
         yield 'with a drive' => ['C:/hello'];
+        yield 'with a trailing newline' => ["addons/hello\n"];
     }
 
     #[DataProvider('namesThatAreNotPhpNames')]
@@ -199,6 +233,18 @@ final class ModuleTest extends TestCase
         yield 'the namespace itself' => ['Example\Hello'];
     }
 
+    /**
+     * The one name that reaches the PHP-name check on its own: an extension
+     * in the module's namespace, so that nothing else refuses it first.
+     */
+    public function testAnExtensionWithATrailingNewlineIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('not a PHP name');
+
+        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', "Example\\Hello\\HelloExtension\n");
+    }
+
     /** Class names are not case-sensitive in PHP, so neither is this. */
     public function testAnExtensionInItsNamespaceWrittenInOtherLettersIsAccepted(): void
     {
@@ -217,6 +263,104 @@ final class ModuleTest extends TestCase
         yield 'with a slash' => ['Example/Hello'];
         yield 'starting with a digit' => ['Example\2Hello'];
         yield 'with a space' => ['Example\Hello World'];
+        yield 'with a trailing newline' => ["Example\\Hello\n"];
+    }
+
+    /**
+     * What the boot hands the container about a module, and what the
+     * container makes of it again: the same descriptor, built in or not.
+     */
+    public function testABuiltInModuleSurvivesBeingAParameter(): void
+    {
+        $module = Module::named('widget', self::ROOT);
+
+        self::assertSame(
+            [
+                'builtIn' => true,
+                'directory' => 'src/Widget',
+                'namespace' => 'Trilobit\Widget',
+                'extension' => 'Trilobit\Widget\DI\WidgetExtension',
+                'config' => 'config/services.neon',
+            ],
+            $module->toParameter(),
+        );
+        self::assertEquals($module, Module::fromParameter('widget', self::ROOT, $module->toParameter()));
+    }
+
+    /**
+     * A configuration file merged into the parameter may hand the keys back
+     * in another order; the module is the same module.
+     */
+    public function testABuiltInModuleIsReadFromAParameterWhateverTheOrderOfItsKeys(): void
+    {
+        $module = Module::named('widget', self::ROOT);
+
+        self::assertEquals(
+            $module,
+            Module::fromParameter('widget', self::ROOT, array_reverse($module->toParameter(), true)),
+        );
+    }
+
+    public function testADescribedModuleSurvivesBeingAParameter(): void
+    {
+        $module = Module::described(
+            'hello',
+            self::ROOT,
+            'addons/greeting',
+            'Example\Greeting',
+            'Example\Greeting\Wiring\GreetingExtension',
+            'wiring/module.neon',
+        );
+
+        self::assertSame(
+            [
+                'builtIn' => false,
+                'directory' => 'addons/greeting',
+                'namespace' => 'Example\Greeting',
+                'extension' => 'Example\Greeting\Wiring\GreetingExtension',
+                'config' => 'wiring/module.neon',
+            ],
+            $module->toParameter(),
+        );
+
+        $again = Module::fromParameter('hello', self::ROOT, $module->toParameter());
+
+        self::assertEquals($module, $again);
+        self::assertFalse($again->isBuiltIn());
+    }
+
+    /**
+     * A parameter is checked as a descriptor is, because it is one: a
+     * described module read back from it is described again.
+     */
+    public function testADescribedModuleReadFromAParameterIsCheckedAgain(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::fromParameter('hello', self::ROOT, [
+            'builtIn' => false,
+            'directory' => '../hello',
+            'namespace' => 'Example\Hello',
+            'extension' => 'Example\Hello\HelloExtension',
+            'config' => 'config/services.neon',
+        ]);
+    }
+
+    /**
+     * A built-in module is its name and nothing else. One said to be built
+     * in and to live somewhere the name does not lead is refused rather than
+     * moved quietly back to where the name leads.
+     */
+    public function testABuiltInModuleThatSaysItLivesElsewhereIsRefused(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'widget'");
+
+        Module::fromParameter('widget', self::ROOT, [
+            ...Module::named('widget', self::ROOT)->toParameter(),
+            'directory' => 'addons/widget',
+        ]);
     }
 
     public function testAModuleWhoseExtensionClassIsMissingSaysWhichClassItLookedFor(): void

@@ -69,7 +69,7 @@ final class MigrationsDiffGuardTest extends TestCase
      */
     public function testItRefusesANamespaceThatNamesNoModule(): void
     {
-        $tester = new CommandTester($this->command(Modules::allOn()->all()));
+        $tester = new CommandTester($this->command(array_fill_keys(Modules::declared(), true)));
 
         $status = $tester->execute(['--namespace' => 'App\Migrations'], ['capture_stderr_separately' => true]);
         $output = $tester->getDisplay() . $tester->getErrorOutput();
@@ -80,7 +80,7 @@ final class MigrationsDiffGuardTest extends TestCase
 
     public function testItRefusesWithoutANamespace(): void
     {
-        $tester = new CommandTester($this->command(Modules::allOn()->all()));
+        $tester = new CommandTester($this->command(array_fill_keys(Modules::declared(), true)));
 
         $status = $tester->execute([], ['capture_stderr_separately' => true]);
 

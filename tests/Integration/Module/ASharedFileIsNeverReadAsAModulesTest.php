@@ -4,73 +4,42 @@ declare(strict_types=1);
 
 namespace Trilobit\Tests\Integration\Module;
 
-use Nette\InvalidArgumentException;
-use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Tracy\Debugger;
 use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Module\Module;
 use Trilobit\Core\Module\ModuleList;
-use Trilobit\Tests\Boot;
 use Trilobit\Tests\Fixtures\ModuleConfig\Hello\HelloExtension;
 
 /**
- * A module's file is the module's because the module says so, not because of
- * where the file is.
+ * A module's file is the module's because the module says so, and a file the
+ * boot loads for everybody can never be one.
  *
- * A descriptor may name any file inside the module's directory, including one
- * the boot also loads for everybody - config/common.neon, for a module
- * described at `config`. Were the boot to recognise module files by their
- * path, that shared file would be read as the module's wherever it appears in
- * the list, and `%module.dir%` in it would quietly mean that module's
- * directory in a file where it has to mean nothing. Read as the shared file,
- * it stops the build on an unknown parameter, as the placeholder does in every
- * file that is not a module's own.
+ * The files every build loads - config/common.neon, config/services.neon and
+ * config/local.neon - are all in config/, and a module may not live there:
+ * the list refuses it before the boot reads anything. Were it let in with
+ * `common.neon` as its file, `%module.dir%` in the shared file would mean
+ * that module's directory in a file where it has to mean nothing.
  *
- * The root is a directory of its own for the same reason as in
- * Trilobit\Tests\Integration\FreshCheckoutTest: the shared file under test is
- * written for this test, and this checkout's is not this test's to change.
+ * The second layer - the boot not recognising a module's file by its path -
+ * is not tested here, because it can no longer be reached: it holds by
+ * construction. What the boot reads as a module's file is the file of a
+ * Module in the list it was given (see Bootstrap::loadOrder()), and with
+ * config/ occupied no module's file can be a shared one.
  */
-#[CoversClass(Bootstrap::class)]
+#[CoversClass(ModuleList::class)]
 final class ASharedFileIsNeverReadAsAModulesTest extends TestCase
 {
-    private string $root;
-
-    private ?string $logDirectory;
-
-    /** @var array<string, string> */
-    private array $editorMapping;
-
-    protected function setUp(): void
+    public function testAModuleWhoseFileIsTheCommonOneIsRefusedBeforeAnythingIsRead(): void
     {
-        $this->root = sys_get_temp_dir() . '/trilobit-shared-file-' . bin2hex(random_bytes(6));
-        FileSystem::write($this->root . '/config/common.neon', "parameters:\n    where: %module.dir%\n");
-        FileSystem::write($this->root . '/config/services.neon', "parameters:\n");
-        // The framework scans the application's own presenters from here.
-        FileSystem::createDir($this->root . '/src/Core');
+        $root = Bootstrap::rootDirectory();
 
-        $this->logDirectory = Debugger::$logDirectory;
-        $this->editorMapping = Debugger::$editorMapping;
-    }
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('which overlaps config;');
 
-    protected function tearDown(): void
-    {
-        Debugger::$logDirectory = $this->logDirectory;
-        Debugger::$editorMapping = $this->editorMapping;
-        FileSystem::delete($this->root);
-    }
-
-    public function testAModuleWhoseFileIsTheCommonOneDoesNotMakeTheCommonOneItsOwn(): void
-    {
-        $modules = ModuleList::of([], $this->root)->with(
-            Module::described('hello', $this->root, 'config', 'Trilobit\Tests\Fixtures\ModuleConfig\Hello', HelloExtension::class, 'common.neon'),
+        ModuleList::of([], $root)->with(
+            Module::described('hello', $root, 'config', 'Trilobit\Tests\Fixtures\ModuleConfig\Hello', HelloExtension::class, 'common.neon'),
             true,
         );
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage("Missing parameter 'module.dir'");
-
-        Boot::container($modules);
     }
 }

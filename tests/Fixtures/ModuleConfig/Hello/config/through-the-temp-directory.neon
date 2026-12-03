@@ -1,0 +1,10 @@
+#
+# A second configuration file for the same invented module, for
+# tests/Integration/Module/TheContainerKnowsADescribedModuleTest. Its include
+# is found through %tempDir%, which the suite sets when it compiles a build
+# into a directory of its own, so the file is read only if a caller's static
+# parameters reach a module's includes. The test writes the included file.
+#
+
+includes:
+    - %tempDir%/hello-through-the-temp-directory.neon

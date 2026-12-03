@@ -78,7 +78,6 @@ final class ModuleListTest extends TestCase
         self::assertSame(['cms', 'hello', 'shop'], $list->names());
         self::assertSame(['hello', 'shop'], $list->enabledNames());
         self::assertTrue($list->isEnabled('hello'));
-        self::assertSame(['cms' => false, 'hello' => true, 'shop' => true], $list->all());
         self::assertSame($hello, $list->enabled()[0]);
         self::assertSame($hello, $list->modules()[1]);
     }
@@ -213,6 +212,177 @@ final class ModuleListTest extends TestCase
         $this->expectExceptionMessage('/opt/elsewhere');
 
         $list->with(Module::described('hello', '/opt/elsewhere', 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+    }
+
+    /**
+     * Places in a checkout that are something already - the configuration,
+     * what the build writes, what the web server serves. A module in one of
+     * them, around one or inside one would be scanned, mapped and served
+     * together with what is there.
+     */
+    #[DataProvider('directoriesThatAreSomethingAlready')]
+    public function testAModuleInADirectoryTheCheckoutUsesIsRefused(string $directory, string $occupied): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($occupied);
+
+        ModuleList::of([], self::ROOT)->with(
+            Module::described('hello', self::ROOT, $directory, 'Example\Hello', 'Example\Hello\HelloExtension'),
+            true,
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function directoriesThatAreSomethingAlready(): iterable
+    {
+        yield 'the configuration' => ['config', 'which overlaps config;'];
+        yield 'inside the configuration' => ['config/hello', 'which overlaps config;'];
+        yield 'what the build writes' => ['var', 'which overlaps var;'];
+        yield 'inside what the build writes' => ['var/tmp/hello', 'which overlaps var;'];
+        yield 'what is served' => ['www', 'which overlaps www;'];
+        yield 'inside what is served' => ['www/hello', 'which overlaps www;'];
+        yield 'the configuration in other letters' => ['Config/hello', 'which overlaps config;'];
+        yield 'the dependencies' => ['vendor', 'which overlaps vendor;'];
+        yield 'the dependencies in other letters' => ['Vendor', 'which overlaps vendor;'];
+        // A directory one level under vendor/ holds a vendor's whole
+        // namespace of packages, not one package.
+        yield 'a vendor\'s namespace of packages' => ['vendor/example', 'which overlaps vendor;'];
+        yield 'a vendor\'s namespace of packages in other letters' => ['Vendor/Example', 'which overlaps vendor;'];
+    }
+
+    /**
+     * A package Composer installed is one directory of its own under
+     * vendor/, and that is a place a module may come from.
+     */
+    public function testAModuleInsideAnInstalledPackageIsAccepted(): void
+    {
+        $list = ModuleList::of([], self::ROOT)->with(
+            Module::described('hello', self::ROOT, 'vendor/example/hello', 'Example\Hello', 'Example\Hello\HelloExtension'),
+            true,
+        );
+
+        self::assertSame(['hello'], $list->names());
+    }
+
+    /**
+     * Core is taken whether or not any module is listed beside it: a module
+     * around it would pick up Core's own presenters, entities and migrations.
+     */
+    public function testAModuleAroundCoreIsRefusedInAnOtherwiseEmptyList(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Core');
+
+        ModuleList::of([], self::ROOT)->with(
+            Module::described('widget', self::ROOT, 'src', 'Example\Widget', 'Example\Widget\WidgetExtension'),
+            true,
+        );
+    }
+
+    /**
+     * What the boot hands the container, and what the container makes of it
+     * again: every module with its switch and its whole descriptor, so that a
+     * described module stays described and is part of the container's cache
+     * key.
+     */
+    public function testTheListSurvivesBeingAParameter(): void
+    {
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension', 'wiring.neon');
+        $list = ModuleList::of(['shop' => true, 'cms' => false], self::ROOT)->with($hello, true);
+
+        self::assertSame(
+            [
+                'cms' => ['enabled' => false, ...Module::named('cms', self::ROOT)->toParameter()],
+                'hello' => ['enabled' => true, ...$hello->toParameter()],
+                'shop' => ['enabled' => true, ...Module::named('shop', self::ROOT)->toParameter()],
+            ],
+            $list->toParameter(),
+        );
+
+        $again = ModuleList::fromParameter($list->toParameter(), self::ROOT);
+
+        self::assertEquals($list, $again);
+        self::assertSame(['hello', 'shop'], $again->enabledNames());
+        self::assertFalse($again->modules()[1]->isBuiltIn());
+        self::assertSame('addons/hello', $again->modules()[1]->relativeDirectory());
+    }
+
+    /**
+     * Read back, the list is put together through with() again, so what the
+     * list refuses from a caller it refuses from a parameter.
+     */
+    public function testAListReadFromAParameterIsCheckedAgain(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Core');
+
+        ModuleList::fromParameter([
+            'hello' => [
+                'enabled' => true,
+                'builtIn' => false,
+                'directory' => 'src/Core/Hello',
+                'namespace' => 'Example\Hello',
+                'extension' => 'Example\Hello\HelloExtension',
+                'config' => 'config/services.neon',
+            ],
+        ], self::ROOT);
+    }
+
+    /**
+     * A parameter of any other shape is refused with a sentence naming what
+     * is wrong, rather than read as far as it goes.
+     */
+    #[DataProvider('parametersOfTheWrongShape')]
+    public function testAParameterOfTheWrongShapeIsRefused(mixed $value, string $named): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($named);
+
+        ModuleList::fromParameter($value, self::ROOT);
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function parametersOfTheWrongShape(): iterable
+    {
+        $valid = [
+            'enabled' => true,
+            'builtIn' => false,
+            'directory' => 'addons/hello',
+            'namespace' => 'Example\Hello',
+            'extension' => 'Example\Hello\HelloExtension',
+            'config' => 'config/services.neon',
+        ];
+        $without = static function (string $key) use ($valid): array {
+            unset($valid[$key]);
+
+            return $valid;
+        };
+
+        yield 'not a list' => ['shop', 'string'];
+        yield 'a module without a name' => [[$valid], '0'];
+        yield 'only a switch, as it used to be' => [['hello' => true], 'hello'];
+        yield 'a missing switch' => [['hello' => $without('enabled')], 'enabled'];
+        yield 'a missing descriptor value' => [['hello' => $without('namespace')], 'namespace'];
+        yield 'an unknown key' => [['hello' => [...$valid, 'priority' => 1]], 'priority'];
+        yield 'a switch that is not a boolean' => [['hello' => [...$valid, 'enabled' => 'no']], 'enabled'];
+        yield 'built in that is not a boolean' => [['hello' => [...$valid, 'builtIn' => 0]], 'builtIn'];
+        yield 'a directory that is not a string' => [['hello' => [...$valid, 'directory' => ['addons', 'hello']]], 'directory'];
+    }
+
+    /**
+     * Every module switched on, each still the module it was - a described
+     * one is not turned into a built-in one of the same name on the way.
+     */
+    public function testSwitchingEverythingOnKeepsEveryDescriptor(): void
+    {
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        $list = ModuleList::of(['shop' => false, 'cms' => true], self::ROOT)->with($hello, false);
+
+        $on = $list->allSwitchedOn();
+
+        self::assertSame(['cms', 'hello', 'shop'], $on->enabledNames());
+        self::assertSame($list->modules(), $on->modules());
+        self::assertSame(['cms'], $list->enabledNames(), 'the list it was made from is left as it was');
     }
 
     public function testTheDeclaredListIsReadFromTheConfigurationFile(): void

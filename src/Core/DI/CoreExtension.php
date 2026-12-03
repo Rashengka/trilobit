@@ -236,13 +236,17 @@ final class CoreExtension extends CompilerExtension
         //
         // It is read out of the builder rather than written as %modules%,
         // because a parameter reference in a definition put together in code is
-        // not expanded the way one written in a configuration file is. Taking
-        // the value here also means a malformed one is a compile error with a
-        // sentence attached rather than a type error somewhere downstream.
+        // not expanded the way one written in a configuration file is. The
+        // parameter carries every module's whole descriptor, so the list made
+        // from it is the one the boot was given - a described module stays
+        // described. It is read here once first, so that a malformed one is a
+        // compile error with a sentence attached rather than an exception the
+        // first time something asks for the list.
+        $modules = $this->moduleList();
         $builder->addDefinition($this->prefix('modules'))
             ->setType(ModuleList::class)
-            ->setFactory(ModuleList::class . '::of', [
-                $this->parameterArray('modules'),
+            ->setFactory(ModuleList::class . '::fromParameter', [
+                $modules->toParameter(),
                 $this->parameterString('rootDir'),
             ]);
 
@@ -809,7 +813,7 @@ final class CoreExtension extends CompilerExtension
      */
     private function ownedContributions(): array
     {
-        $owners = [$this->name, ...array_keys(array_filter($this->parameterArray('modules')))];
+        $owners = [$this->name, ...$this->moduleList()->enabledNames()];
         $contributions = [];
         foreach (self::CONTRIBUTION_TAGS as $tag) {
             $contributions[$tag] = [];
@@ -1091,31 +1095,20 @@ final class CoreExtension extends CompilerExtension
         }
     }
 
-    /** @return array<string, bool> */
-    private function parameterArray(string $name): array
+    /**
+     * The modules this build is made of, read from the static parameter the
+     * boot left; see ModuleList::fromParameter() for what it checks.
+     */
+    private function moduleList(): ModuleList
     {
-        $value = $this->getContainerBuilder()->parameters[$name] ?? null;
-        if (!is_array($value)) {
-            throw new InvalidStateException(sprintf(
-                "Parameter '%s' has to be an array of module names; got %s.",
-                $name,
-                get_debug_type($value),
-            ));
+        try {
+            return ModuleList::fromParameter(
+                $this->getContainerBuilder()->parameters['modules'] ?? null,
+                $this->parameterString('rootDir'),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw new InvalidStateException($exception->getMessage(), 0, $exception);
         }
-
-        $modules = [];
-        foreach ($value as $module => $enabled) {
-            if (!is_string($module) || !is_bool($enabled)) {
-                throw new InvalidStateException(sprintf(
-                    "Parameter '%s' has to map a module name to true or false.",
-                    $name,
-                ));
-            }
-
-            $modules[$module] = $enabled;
-        }
-
-        return $modules;
     }
 
     /**

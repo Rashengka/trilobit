@@ -7,7 +7,9 @@
 #
 
 parameters:
-    # Overwritten by the boot with whatever config/modules.neon declares. The
+    # Set by the boot from config/modules.neon, every module with its switch
+    # and its descriptor. The boot's values win key by key; a configuration
+    # file can still add an entry for a module the boot does not load. The
     # empty default is here so that this file describes a complete
     # configuration on its own, and because a build with no optional module is
     # a build the application has to support.
