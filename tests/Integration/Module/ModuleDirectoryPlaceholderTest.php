@@ -58,8 +58,12 @@ final class ModuleDirectoryPlaceholderTest extends TestCase
         );
         self::assertSame($directory . '/Included', $container->getParameter('helloIncluded'), 'a file the module includes is read the same way');
         self::assertTrue(
-            $container->getParameter('helloThroughADefault'),
-            "a module's file is given the static parameters for its includes, as every other file is",
+            $container->getParameter('helloThroughAStaticParameter'),
+            "a module's file is given the boot's static parameters for its includes, as every other file is",
+        );
+        self::assertTrue(
+            $container->getParameter('helloThroughAFrameworkDefault'),
+            "a module's file is given the framework's default parameters for its includes, as every other file is",
         );
     }
 

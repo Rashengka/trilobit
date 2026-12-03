@@ -196,8 +196,13 @@ final readonly class Module
             );
         }
 
+        // Compared regardless of the order of the keys: a configuration file
+        // merged into the parameter may hand them back in another one.
         $module = self::named($name, $rootDirectory);
-        if ($module->toParameter() !== $value) {
+        $expected = $module->toParameter();
+        ksort($expected);
+        ksort($value);
+        if ($expected !== $value) {
             throw new \InvalidArgumentException(sprintf(
                 "Module '%s' is said to be built in, but is described as something other than what its name leads to (%s in %s); a module that does not follow the convention is described, not built in.",
                 $name,

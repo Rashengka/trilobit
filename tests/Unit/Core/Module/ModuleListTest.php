@@ -235,19 +235,19 @@ final class ModuleListTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function directoriesThatAreSomethingAlready(): iterable
     {
-        yield 'the configuration' => ['config', 'config'];
-        yield 'inside the configuration' => ['config/hello', 'config'];
-        yield 'what the build writes' => ['var', 'var'];
-        yield 'inside what the build writes' => ['var/tmp/hello', 'var'];
-        yield 'what is served' => ['www', 'www'];
-        yield 'inside what is served' => ['www/hello', 'www'];
-        yield 'the configuration in other letters' => ['Config/hello', 'config'];
-        yield 'the dependencies' => ['vendor', 'vendor'];
-        yield 'the dependencies in other letters' => ['Vendor', 'vendor'];
+        yield 'the configuration' => ['config', 'which overlaps config;'];
+        yield 'inside the configuration' => ['config/hello', 'which overlaps config;'];
+        yield 'what the build writes' => ['var', 'which overlaps var;'];
+        yield 'inside what the build writes' => ['var/tmp/hello', 'which overlaps var;'];
+        yield 'what is served' => ['www', 'which overlaps www;'];
+        yield 'inside what is served' => ['www/hello', 'which overlaps www;'];
+        yield 'the configuration in other letters' => ['Config/hello', 'which overlaps config;'];
+        yield 'the dependencies' => ['vendor', 'which overlaps vendor;'];
+        yield 'the dependencies in other letters' => ['Vendor', 'which overlaps vendor;'];
         // A directory one level under vendor/ holds a vendor's whole
         // namespace of packages, not one package.
-        yield 'a vendor\'s namespace of packages' => ['vendor/example', 'vendor'];
-        yield 'a vendor\'s namespace of packages in other letters' => ['Vendor/Example', 'vendor'];
+        yield 'a vendor\'s namespace of packages' => ['vendor/example', 'which overlaps vendor;'];
+        yield 'a vendor\'s namespace of packages in other letters' => ['Vendor/Example', 'which overlaps vendor;'];
     }
 
     /**

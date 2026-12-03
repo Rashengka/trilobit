@@ -6,6 +6,7 @@ namespace Trilobit\Tests\Unit\Core;
 
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Bootstrap;
 use Trilobit\Core\Module\ModuleList;
@@ -100,15 +101,26 @@ final class BootstrapTest extends TestCase
      * from outside would be a container cached under a key that no longer
      * describes it. Refused before anything is read or written.
      */
-    public function testAStaticParameterTheBootSetsCannotBeReplacedByTheCaller(): void
+    #[DataProvider('parametersTheBootSets')]
+    public function testAStaticParameterTheBootSetsCannotBeReplacedByTheCaller(string $parameter): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('modules');
+        $this->expectExceptionMessage('The boot sets ' . $parameter . ' itself');
 
         Bootstrap::configurator(
             ModuleList::of([], Bootstrap::rootDirectory()),
-            staticParameters: ['modules' => []],
+            staticParameters: [$parameter => null],
         );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function parametersTheBootSets(): iterable
+    {
+        yield 'the modules' => ['modules'];
+        // Set through setDebugMode() from the mode the environment names; a
+        // caller replacing them would build in a mode the deployment is not in.
+        yield 'debug mode' => ['debugMode'];
+        yield 'production mode' => ['productionMode'];
     }
 
     /**

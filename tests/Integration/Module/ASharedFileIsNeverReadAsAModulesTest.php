@@ -19,9 +19,13 @@ use Trilobit\Tests\Fixtures\ModuleConfig\Hello\HelloExtension;
  * config/local.neon - are all in config/, and a module may not live there:
  * the list refuses it before the boot reads anything. Were it let in with
  * `common.neon` as its file, `%module.dir%` in the shared file would mean
- * that module's directory in a file where it has to mean nothing. Behind
- * that, the boot does not recognise a module's file by its path either: what
- * it reads as a module's is the file of a module in the list it was given.
+ * that module's directory in a file where it has to mean nothing.
+ *
+ * The second layer - the boot not recognising a module's file by its path -
+ * is not tested here, because it can no longer be reached: it holds by
+ * construction. What the boot reads as a module's file is the file of a
+ * Module in the list it was given (see Bootstrap::loadOrder()), and with
+ * config/ occupied no module's file can be a shared one.
  */
 #[CoversClass(ModuleList::class)]
 final class ASharedFileIsNeverReadAsAModulesTest extends TestCase
@@ -31,7 +35,7 @@ final class ASharedFileIsNeverReadAsAModulesTest extends TestCase
         $root = Bootstrap::rootDirectory();
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('config');
+        $this->expectExceptionMessage('which overlaps config;');
 
         ModuleList::of([], $root)->with(
             Module::described('hello', $root, 'config', 'Trilobit\Tests\Fixtures\ModuleConfig\Hello', HelloExtension::class, 'common.neon'),

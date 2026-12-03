@@ -41,10 +41,6 @@ final class MigrationsDiffCommandTest extends TestCase
         // A described module's migrations are in its own namespace, which
         // says nothing about its name; the list does.
         yield 'a described module' => ['Example\Greeting\Migrations', '/^hello_/'];
-        // PHP does not tell the two apart in a namespace, and neither does
-        // the directory a migration is written to on most checkouts.
-        yield 'a described module in other letters' => ['example\greeting\MIGRATIONS', '/^hello_/'];
-        yield 'core in other letters' => ['trilobit\core\migrations', '/^core_/'];
     }
 
     #[DataProvider('namespaces')]
@@ -66,6 +62,10 @@ final class MigrationsDiffCommandTest extends TestCase
         yield 'a module this build does not list' => ['Trilobit\Blog\Migrations'];
         yield 'where a described module would be by convention' => ['Trilobit\Hello\Migrations'];
         yield 'with a trailing newline' => ["Trilobit\\Shop\\Migrations\n"];
+        // Doctrine looks the directory up by the namespace exactly as given,
+        // so one written in other letters would pass here and fail there.
+        yield 'a described module in other letters' => ['example\greeting\MIGRATIONS'];
+        yield 'core in other letters' => ['trilobit\core\migrations'];
     }
 
     /**

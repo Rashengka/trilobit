@@ -105,8 +105,12 @@ may live in a package's own directory, `vendor/<vendor>/<package>`.
 The boot hands the compiled container every module with its switch and its
 whole descriptor, as the static parameter `modules`, and the container's own
 list of modules is read back from it with every check made again. A module
-described rather than built in is therefore the same module inside the
-container, and where it lives is part of the container's cache key.
+described rather than built in is therefore described inside the container
+too, and where it lives is part of the container's cache key. The boot's
+values win key by key over what a configuration file says under
+`parameters: modules:`, but such a file can still add a complete entry of its
+own; that module is then in the container's list without the boot having
+loaded its configuration or its extension.
 
 In a module's configuration file `%module.dir%` stands for that module's own
 directory, which is how the three modules name their presenters, entities and
@@ -1901,7 +1905,8 @@ written with every table in the mapping in it - including tables belonging to
 modules that could later be switched off. The namespace picks the comparison
 too, through the table prefix the module owns: it has to be the namespace of a
 module in the build followed by `Migrations`, or `Trilobit\Core\Migrations`
-for Core, compared without regard to case.
+for Core, written exactly as the module writes it - Doctrine finds the
+directory by the namespace as given.
 
 What comes out is committed as it came out. A description and a docblock are
 added by hand; the statements, their order and the class name are not touched.

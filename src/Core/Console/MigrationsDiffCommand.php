@@ -80,8 +80,10 @@ final class MigrationsDiffCommand extends Command
      *
      * The module is looked up rather than its name read off the namespace,
      * because a described module's namespace is whatever its descriptor says
-     * and need not contain its name. Compared without regard to case, as PHP
-     * compares namespaces.
+     * and need not contain its name. Compared exactly, although PHP would not
+     * mind the case: Doctrine finds the directory a migration is written to
+     * by the namespace exactly as given, so one in other letters would pass
+     * here and fail there.
      *
      * Doctrine takes this as --filter-expression and applies it to both sides
      * of the comparison, which is what is wanted: the module's tables as the
@@ -91,7 +93,7 @@ final class MigrationsDiffCommand extends Command
     public static function filterFor(string $namespace, ModuleList $modules): ?string
     {
         foreach (self::owners($modules) as $migrations => $name) {
-            if (strcasecmp($migrations, $namespace) === 0) {
+            if ($migrations === $namespace) {
                 return '/^' . preg_quote(TableName::prefixOf($name), '/') . '/';
             }
         }
@@ -129,7 +131,7 @@ final class MigrationsDiffCommand extends Command
             );
             $style->writeln(
                 sprintf(
-                    'A migration belongs to exactly one module and is generated into that module\'s namespace and Migrations: %s.',
+                    'A migration belongs to exactly one module and is generated into that module\'s namespace and Migrations, written exactly as one of: %s.',
                     implode(', ', array_keys(self::owners($this->modules))),
                 ),
             );

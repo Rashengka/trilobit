@@ -287,6 +287,20 @@ final class ModuleTest extends TestCase
         self::assertEquals($module, Module::fromParameter('widget', self::ROOT, $module->toParameter()));
     }
 
+    /**
+     * A configuration file merged into the parameter may hand the keys back
+     * in another order; the module is the same module.
+     */
+    public function testABuiltInModuleIsReadFromAParameterWhateverTheOrderOfItsKeys(): void
+    {
+        $module = Module::named('widget', self::ROOT);
+
+        self::assertEquals(
+            $module,
+            Module::fromParameter('widget', self::ROOT, array_reverse($module->toParameter(), true)),
+        );
+    }
+
     public function testADescribedModuleSurvivesBeingAParameter(): void
     {
         $module = Module::described(

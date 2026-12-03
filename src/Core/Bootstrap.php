@@ -44,8 +44,25 @@ use Trilobit\Core\Module\ModuleList;
  */
 final class Bootstrap
 {
-    /** The static parameters the boot sets itself and a caller may not; see configurator(). */
-    private const array OWN_PARAMETERS = ['rootDir', 'wwwDir', 'appDir', 'modules', 'mode', 'configHash', 'debugSecretTooShort'];
+    /**
+     * The static parameters the boot sets itself and a caller may not; see
+     * configurator(). debugMode and productionMode are among them because
+     * the boot sets them through setDebugMode(), from the mode the
+     * environment names. tempDir is not: where a build is compiled to says
+     * nothing about which build it is, and a suite compiling into a directory
+     * of its own has to be able to say so before a module's file is read.
+     */
+    private const array OWN_PARAMETERS = [
+        'rootDir',
+        'wwwDir',
+        'appDir',
+        'modules',
+        'mode',
+        'configHash',
+        'debugSecretTooShort',
+        'debugMode',
+        'productionMode',
+    ];
 
     public static function boot(?ModuleList $modules = null): Container
     {
