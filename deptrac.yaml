@@ -86,24 +86,43 @@ deptrac:
         - type: directory
           value: tests/[A-Za-z0-9_]+/Shop/.*
 
+    # The add-on the suite describes outside src/ (tests/AddOns.php): a module
+    # that is not in Trilobit's namespace and does not live beside Core. It is
+    # held to what a module is held to - Core and libraries, nothing else of
+    # ours - and nothing of ours but the suite may know it, which is what
+    # tells a module outside src/ from a library: Core naming it fails here.
+    - name: HelloAddOn
+      collectors:
+        - type: directory
+          value: tests/Fixtures/addons/hello/.*
+
     # Everything else under tests/. They may use the application; the
     # application may not use them, and that is the only claim about them
-    # worth enforcing here. The module suites above are excluded rather than
-    # left to overlap - a class cannot usefully sit in two layers at once.
+    # worth enforcing here. The module suites above and the add-on are
+    # excluded rather than left to overlap - a class cannot usefully sit in
+    # two layers at once.
     - name: Tests
       collectors:
         - type: directory
-          value: tests/(?![A-Za-z0-9_]+/(?:Cms|Crm|Shop)/).*
+          value: tests/(?![A-Za-z0-9_]+/(?:Cms|Crm|Shop)/|Fixtures/addons/).*
 
     # Everything that is not ours. Without this layer --fail-on-uncovered would
     # report every use of Nette or PHPUnit, and the flag would have to be
     # turned off - which is the flag that makes a module without a rule fail.
+    #
+    # Not ours is told by two things, and both are needed: a namespace other
+    # than Trilobit's, and a file outside the trees this analyses. A module
+    # outside src/ has a namespace of its own, so the namespace alone would
+    # take it for a library - and every layer may depend on a library, Core
+    # included.
     - name: Vendor
       collectors:
         - type: bool
           must_not:
             - type: classLike
               value: ^Trilobit\\.*
+            - type: directory
+              value: (?:^|/)(?:src|tests)/.*
 
   ruleset:
     # Core may know libraries, and its own dispatcher, and nothing else of
@@ -148,10 +167,16 @@ deptrac:
       - Tests
       - Vendor
 
+    # The add-on is a module, and is held to what the three above are.
+    HelloAddOn:
+      - Core
+      - Vendor
+
     Tests:
       - Core
       - Vendor
       - CoreEventDispatcher
+      - HelloAddOn
     Vendor: ~
     CoreEventDispatcher:
       - Vendor

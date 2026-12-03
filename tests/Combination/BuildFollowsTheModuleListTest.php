@@ -54,7 +54,7 @@ final class BuildFollowsTheModuleListTest extends TestCase
     {
         $root = Bootstrap::rootDirectory();
         $modules = ModuleList::of(['shop' => true, 'cms' => false], $root)->with(
-            Module::described('hello', $root, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'),
+            Module::described('hello', $root, 'addons/hello', 'Hello', 'Hello\HelloExtension'),
             true,
         );
 

@@ -80,7 +80,11 @@ final class FrontLayoutByNameTest extends TestCase
         );
     }
 
-    /** The shared bundle stays when a module adds its own after {include parent}. */
+    /**
+     * The shared bundle stays when a module adds its own after {include parent},
+     * and comes first. How many other scripts the layout draws is not the
+     * question.
+     */
     public function testTheScriptsBlockIsDrawnAndKeepsTheSharedBundle(): void
     {
         $page = $this->render();
@@ -92,17 +96,35 @@ final class FrontLayoutByNameTest extends TestCase
 
         $sources = [];
         foreach ($page->querySelectorAll('script[src]') as $script) {
-            $sources[] = $script->getAttribute('src');
+            $sources[] = (string) $script->getAttribute('src');
         }
 
-        self::assertCount(2, $sources);
-        self::assertStringContainsString('app', (string) $sources[0], 'the shared bundle was not drawn before the module\'s own');
-        self::assertSame('/probe.js', $sources[1]);
+        $shared = $this->firstIndexOf($sources, static fn(string $source): bool => basename((string) strtok($source, '?')) === 'app-test-fixture.js');
+        $own = $this->firstIndexOf($sources, static fn(string $source): bool => $source === '/probe.js');
+
+        self::assertNotNull($shared, 'the shared bundle is not drawn: ' . implode(', ', $sources));
+        self::assertNotNull($own, 'the module\'s own script is not drawn: ' . implode(', ', $sources));
+        self::assertLessThan($own, $shared, 'the shared bundle is drawn after the module\'s own: ' . implode(', ', $sources));
+    }
+
+    /**
+     * @param list<string> $sources
+     * @param callable(string): bool $matches
+     */
+    private function firstIndexOf(array $sources, callable $matches): ?int
+    {
+        foreach ($sources as $index => $source) {
+            if ($matches($source)) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 
     private function render(): HTMLDocument
     {
-        $file = $this->directory . '/addons/acme/widget/templates/@layout.latte';
+        $file = $this->directory . '/addons/hello/templates/@layout.latte';
         FileSystem::write($file, self::PAGE);
 
         $container = Boot::container();

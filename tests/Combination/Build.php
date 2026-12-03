@@ -55,8 +55,9 @@ final class Build
      * built-in ones. Each of them doubles the number of builds, which is
      * affordable for the handful that ship in src/ and is not for every
      * add-on somebody installs beside them, so a module that is not built in
-     * is not switched by any combination. No build here has one in it; see
-     * BudgetTest for the limit.
+     * is not switched by any combination; see BudgetTest for the limit. An
+     * add-on is asked about in two builds instead, every declared module with
+     * it and the same without it - see AnAddOnIsBuiltWithItAndWithoutItTest.
      *
      * @return list<string>
      */
@@ -188,8 +189,18 @@ final class Build
             $modules[$module] = in_array($module, $enabled, true);
         }
 
+        return self::freshlyOf(ModuleList::of($modules, $root));
+    }
+
+    /**
+     * A build of exactly $modules, made the way freshly() makes one - every
+     * visitor admitted, nobody administering - for a suite whose build is
+     * not one of the combinations: one with an add-on in it, say.
+     */
+    public static function freshlyOf(ModuleList $modules): Container
+    {
         return Boot::container(
-            ModuleList::of($modules, $root),
+            $modules,
             config: ['services' => [
                 'core.authorizator' => StandInAuthorizator::class,
                 // Not autowired: a second Nette\Security\User in the container

@@ -42,7 +42,7 @@ final class ModuleConfigurationTest extends TestCase
                     - %module.dir%/Presentation
             nettrine.migrations:
                 directories:
-                    'Example\Hello\Migrations': %module.dir%/Migrations
+                    'Hello\Migrations': %module.dir%/Migrations
             parameters:
                 '%module.dir%': key
                 sentence: 'in %module.dir% and again in %module.dir%'
@@ -57,7 +57,7 @@ final class ModuleConfigurationTest extends TestCase
         self::assertSame(
             [[
                 'application' => ['scanDirs' => [$directory . '/Presentation']],
-                'nettrine.migrations' => ['directories' => ['Example\Hello\Migrations' => $directory . '/Migrations']],
+                'nettrine.migrations' => ['directories' => ['Hello\Migrations' => $directory . '/Migrations']],
                 'parameters' => [
                     $directory => 'key',
                     'sentence' => 'in ' . $directory . ' and again in ' . $directory,
@@ -108,7 +108,7 @@ final class ModuleConfigurationTest extends TestCase
      */
     public function testAPlaceholderInsideAnEntityIsLeftForTheCompilerToRefuse(): void
     {
-        $this->file('config/services.neon', "services:\n    - Example\\Hello\\Thing(%module.dir%/x)\n");
+        $this->file('config/services.neon', "services:\n    - Hello\\Thing(%module.dir%/x)\n");
 
         $sections = ModuleConfiguration::load($this->module())->sections();
         $services = $sections[0]['services'] ?? null;
@@ -137,7 +137,7 @@ final class ModuleConfigurationTest extends TestCase
 
     private function module(): Module
     {
-        return Module::described('hello', $this->root, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        return Module::described('hello', $this->root, 'addons/hello', 'Hello', 'Hello\HelloExtension');
     }
 
     private function file(string $path, string $contents): void

@@ -40,7 +40,7 @@ final class MigrationsDiffCommandTest extends TestCase
         yield 'a built-in module that is switched off' => ['Trilobit\Cms\Migrations', '/^cms_/'];
         // A described module's migrations are in its own namespace, which
         // says nothing about its name; the list does.
-        yield 'a described module' => ['Example\Greeting\Migrations', '/^hello_/'];
+        yield 'a described module' => ['Greeting\Migrations', '/^hello_/'];
     }
 
     #[DataProvider('namespaces')]
@@ -64,7 +64,7 @@ final class MigrationsDiffCommandTest extends TestCase
         yield 'with a trailing newline' => ["Trilobit\\Shop\\Migrations\n"];
         // Doctrine looks the directory up by the namespace exactly as given,
         // so one written in other letters would pass here and fail there.
-        yield 'a described module in other letters' => ['example\greeting\MIGRATIONS'];
+        yield 'a described module in other letters' => ['greeting\MIGRATIONS'];
         yield 'core in other letters' => ['trilobit\core\migrations'];
     }
 
@@ -82,7 +82,7 @@ final class MigrationsDiffCommandTest extends TestCase
     private function modules(): ModuleList
     {
         return ModuleList::of(['shop' => true, 'cms' => false], self::ROOT)->with(
-            Module::described('hello', self::ROOT, 'addons/greeting', 'Example\Greeting', 'Example\Greeting\GreetingExtension'),
+            Module::described('hello', self::ROOT, 'addons/greeting', 'Greeting', 'Greeting\GreetingExtension'),
             true,
         );
     }

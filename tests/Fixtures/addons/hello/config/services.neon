@@ -1,0 +1,30 @@
+#
+# What the hello module adds to the configuration: an invented module that
+# lives outside src/ and outside Trilobit's namespace, described by the suite
+# (tests/AddOns.php) the way an installation describes a module it did not
+# ship with.
+#
+# It says what every built-in module says, in the same words, and nothing
+# here knows where the module is: %module.dir% is this module's directory,
+# wherever it lives; see Trilobit\Core\Module\ModuleConfiguration. Its classes
+# are under src/ in its directory, as a package's usually are.
+#
+
+application:
+    scanDirs:
+        - %module.dir%/src/Presentation
+
+    mapping:
+        Hello: Hello\Presentation\*\*Presenter
+
+nettrine.orm:
+    managers:
+        default:
+            mapping:
+                Hello:
+                    directories: [%module.dir%/src/Domain]
+                    namespace: Hello\Domain
+
+nettrine.migrations:
+    directories:
+        'Hello\Migrations': %module.dir%/src/Migrations

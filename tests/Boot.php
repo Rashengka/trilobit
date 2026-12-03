@@ -60,6 +60,14 @@ final class Boot
      */
     private const string ASSET_MANIFEST_FIXTURE = __DIR__ . '/Fixtures/vite-manifest.json';
 
+    /**
+     * The code a build of the suite is compiled from, relative to the root:
+     * the application's, and the add-ons the suite describes outside src/
+     * (Trilobit\Tests\AddOns), whose classes a build compiles in as much as
+     * any module's.
+     */
+    private const array SOURCE_DIRECTORIES = ['src', 'tests/Fixtures/addons'];
+
     private static bool $handlersTaken = false;
 
     /**
@@ -188,7 +196,8 @@ final class Boot
      * new times, and every later run takes it as current. Both fail loudly,
      * and both read as a fault in the code under test rather than in a cache.
      *
-     * So the suite keys its builds by the contents of src/ as well. It is
+     * So the suite keys its builds by the contents of src/ as well - and of
+     * the add-ons it describes, see SOURCE_DIRECTORIES. It is
      * taken once, when the process starts - tests/bootstrap.php calls this
      * before any test has loaded anything - because that is the code this
      * process compiles from; a value taken again at each build would be the
@@ -200,21 +209,34 @@ final class Boot
      * purpose. Production compiles once into an empty cache and must not read
      * its whole source on every request to learn something it already knows.
      *
-     * The directory read is the one the application's classes are loaded
-     * from, which is Trilobit\Core\Bootstrap's own checkout.
+     * The directories read are the ones the application's classes are loaded
+     * from, in Trilobit\Core\Bootstrap's own checkout.
      */
     public static function takeTheSourceAsItIsNow(): string
     {
-        if (self::$sourceHash !== null) {
-            return self::$sourceHash;
-        }
+        return self::$sourceHash ??= self::hashOfTheSourceIn(Bootstrap::rootDirectory());
+    }
 
-        $source = Bootstrap::rootDirectory() . '/src';
+    /**
+     * What the code under $root that a build is compiled from says, as one
+     * value: every file of SOURCE_DIRECTORIES that is there, by its path from
+     * the root and its contents. A directory that is not there is skipped
+     * rather than refused - a copy of the checkout made of src/ alone is
+     * still a source to compile from.
+     */
+    public static function hashOfTheSourceIn(string $root): string
+    {
         $files = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file instanceof SplFileInfo && $file->isFile()) {
-                $files[] = $file->getPathname();
+        foreach (self::SOURCE_DIRECTORIES as $directory) {
+            if (!is_dir($root . '/' . $directory)) {
+                continue;
+            }
+
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $directory, FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if ($file instanceof SplFileInfo && $file->isFile()) {
+                    $files[] = $file->getPathname();
+                }
             }
         }
 
@@ -224,10 +246,10 @@ final class Boot
 
         $contents = '';
         foreach ($files as $file) {
-            $contents .= substr($file, strlen($source)) . "\0" . FileSystem::read($file) . "\0";
+            $contents .= substr($file, strlen($root)) . "\0" . FileSystem::read($file) . "\0";
         }
 
-        return self::$sourceHash = hash('xxh128', $contents);
+        return hash('xxh128', $contents);
     }
 
     /** The build the application is in when no optional module is switched on. */

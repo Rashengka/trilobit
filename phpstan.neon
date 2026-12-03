@@ -35,4 +35,9 @@ parameters:
             # the application exists. Analysing it would mean rewriting it.
             - tests/Tooling/CheckLeaksTest.php
 
+    # The add-on the suite describes outside src/ is not in composer.json, so
+    # the analyser is taught where its classes are the way the suite is.
+    bootstrapFiles:
+        - tests/add-ons.php
+
     tmpDir: var/cache/phpstan

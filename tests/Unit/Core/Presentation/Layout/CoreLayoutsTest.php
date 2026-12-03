@@ -34,9 +34,10 @@ final class CoreLayoutsTest extends TestCase
     }
 
     /**
-     * The layout a module extends by name and the one a page falls back on
-     * are one file, said in one place, rather than two paths that happen to
-     * agree today.
+     * The layout a module extends by name is the one a public page falls
+     * back on when its module has no layout of its own: the two lead to the
+     * same file. What this proves is that they agree, not where either is
+     * written down - a second spelling of the same path would pass it too.
      */
     public function testTheFrontLayoutIsTheOneEveryPublicPageFallsBackOn(): void
     {

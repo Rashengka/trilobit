@@ -69,6 +69,41 @@ test('a build with crm switched off has no src/Crm/ entry in the manifest', () =
     rmSync(outDir, { recursive: true, force: true });
 });
 
+test('a module outside src/ has its entry point built from the directory the manifest gives', () => {
+    const outDir = tempDir('trilobit-manifest-add-on-');
+    const modulesFile = join(outDir, 'modules.json');
+    // The add-on the PHP suites describe (tests/AddOns.php): a module that
+    // does not live under src/ and is not in Trilobit's namespace. Its
+    // directory is the only thing the asset build is told about where it is.
+    writeFileSync(modulesFile, JSON.stringify({
+        modules: [
+            {
+                name: 'hello',
+                namespace: 'Hello',
+                directory: 'tests/Fixtures/addons/hello',
+                extension: 'Hello\\DI\\HelloExtension',
+                config: 'tests/Fixtures/addons/hello/config/services.neon',
+                builtIn: false,
+            },
+        ],
+    }));
+
+    build(modulesFile, outDir);
+
+    const manifest = JSON.parse(readFileSync(join(outDir, '.vite', 'manifest.json'), 'utf8'));
+    const keys = Object.keys(manifest);
+
+    assert.ok(keys.includes('assets/app.ts'), 'the shared entry point is missing');
+    assert.ok(
+        keys.includes('tests/Fixtures/addons/hello/assets/entry.ts'),
+        `the add-on's entry point is missing: ${keys.join(', ')}`,
+    );
+    assert.equal(manifest['tests/Fixtures/addons/hello/assets/entry.ts'].file, 'hello.js');
+    assert.ok(!keys.some((key) => key.startsWith('src/Crm/')), 'a module the list does not name was built');
+
+    rmSync(outDir, { recursive: true, force: true });
+});
+
 test('a missing var/build/modules.json fails the build with a readable message, not a silent build-everything', () => {
     const missing = join(tempDir('trilobit-manifest-missing-'), 'does-not-exist.json');
 

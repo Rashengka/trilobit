@@ -71,7 +71,7 @@ final class ModuleListTest extends TestCase
      */
     public function testADescribedModuleJoinsTheListAsItself(): void
     {
-        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension');
 
         $list = ModuleList::of(['shop' => true, 'cms' => false], self::ROOT)->with($hello, true);
 
@@ -86,7 +86,7 @@ final class ModuleListTest extends TestCase
     {
         $before = ModuleList::of(['shop' => true], self::ROOT);
 
-        $before->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+        $before->with(Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension'), true);
 
         self::assertSame(['shop'], $before->names());
     }
@@ -94,7 +94,7 @@ final class ModuleListTest extends TestCase
     public function testADescribedModuleSwitchedOffIsListedButNotEnabled(): void
     {
         $list = ModuleList::of([], self::ROOT)
-            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), false);
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension'), false);
 
         self::assertSame(['hello'], $list->names());
         self::assertSame([], $list->enabled());
@@ -112,7 +112,7 @@ final class ModuleListTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'shop'");
 
-        $list->with(Module::described('shop', self::ROOT, 'addons/shop', 'Example\Shop', 'Example\Shop\ShopExtension'), false);
+        $list->with(Module::described('shop', self::ROOT, 'addons/shop', 'Shop', 'Shop\ShopExtension'), false);
     }
 
     /**
@@ -126,12 +126,12 @@ final class ModuleListTest extends TestCase
     public function testAModuleInADirectoryAnotherOneAlreadyHasIsRefused(string $directory, string $takenBy): void
     {
         $list = ModuleList::of(['shop' => true], self::ROOT)
-            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Hello\Addon', 'Hello\Addon\HelloExtension'), true);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($takenBy);
 
-        $list->with(Module::described('widget', self::ROOT, $directory, 'Example\Widget', 'Example\Widget\WidgetExtension'), true);
+        $list->with(Module::described('widget', self::ROOT, $directory, 'Widget', 'Widget\WidgetExtension'), true);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -160,7 +160,7 @@ final class ModuleListTest extends TestCase
     public function testAModuleInANamespaceAnotherOneAlreadyHasIsRefused(string $namespace, string $takenBy): void
     {
         $list = ModuleList::of(['shop' => true], self::ROOT)
-            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Hello\Addon', 'Hello\Addon\HelloExtension'), true);
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage($takenBy);
@@ -174,14 +174,14 @@ final class ModuleListTest extends TestCase
         yield 'the same as a built-in module' => ['Trilobit\Shop', "'shop'"];
         yield 'under a built-in module' => ['Trilobit\Shop\Addon', "'shop'"];
         yield 'above a built-in module' => ['Trilobit', "'shop'"];
-        yield 'the same as a described module' => ['Example\Hello', "'hello'"];
-        yield 'under a described module' => ['Example\Hello\More', "'hello'"];
-        yield 'above a described module' => ['Example', "'hello'"];
+        yield 'the same as a described module' => ['Hello\Addon', "'hello'"];
+        yield 'under a described module' => ['Hello\Addon\More', "'hello'"];
+        yield 'above a described module' => ['Hello', "'hello'"];
         yield 'the same as Core' => ['Trilobit\Core', 'Core'];
         yield 'under Core' => ['Trilobit\Core\Widget', 'Core'];
         // Neither does PHP, in a class name.
         yield 'a built-in module in other letters' => ['trilobit\shop', "'shop'"];
-        yield 'a described module in other letters' => ['example\hello\More', "'hello'"];
+        yield 'a described module in other letters' => ['hello\addon\More', "'hello'"];
         yield 'Core in other letters' => ['trilobit\core', 'Core'];
     }
 
@@ -211,7 +211,7 @@ final class ModuleListTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('/opt/elsewhere');
 
-        $list->with(Module::described('hello', '/opt/elsewhere', 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+        $list->with(Module::described('hello', '/opt/elsewhere', 'addons/hello', 'Hello', 'Hello\HelloExtension'), true);
     }
 
     /**
@@ -227,7 +227,7 @@ final class ModuleListTest extends TestCase
         $this->expectExceptionMessage($occupied);
 
         ModuleList::of([], self::ROOT)->with(
-            Module::described('hello', self::ROOT, $directory, 'Example\Hello', 'Example\Hello\HelloExtension'),
+            Module::described('hello', self::ROOT, $directory, 'Hello', 'Hello\HelloExtension'),
             true,
         );
     }
@@ -246,8 +246,8 @@ final class ModuleListTest extends TestCase
         yield 'the dependencies in other letters' => ['Vendor', 'which overlaps vendor;'];
         // A directory one level under vendor/ holds a vendor's whole
         // namespace of packages, not one package.
-        yield 'a vendor\'s namespace of packages' => ['vendor/example', 'which overlaps vendor;'];
-        yield 'a vendor\'s namespace of packages in other letters' => ['Vendor/Example', 'which overlaps vendor;'];
+        yield 'a vendor\'s namespace of packages' => ['vendor/hello', 'which overlaps vendor;'];
+        yield 'a vendor\'s namespace of packages in other letters' => ['Vendor/Hello', 'which overlaps vendor;'];
     }
 
     /**
@@ -257,7 +257,7 @@ final class ModuleListTest extends TestCase
     public function testAModuleInsideAnInstalledPackageIsAccepted(): void
     {
         $list = ModuleList::of([], self::ROOT)->with(
-            Module::described('hello', self::ROOT, 'vendor/example/hello', 'Example\Hello', 'Example\Hello\HelloExtension'),
+            Module::described('hello', self::ROOT, 'vendor/hello/hello', 'Hello', 'Hello\HelloExtension'),
             true,
         );
 
@@ -274,7 +274,7 @@ final class ModuleListTest extends TestCase
         $this->expectExceptionMessage('Core');
 
         ModuleList::of([], self::ROOT)->with(
-            Module::described('widget', self::ROOT, 'src', 'Example\Widget', 'Example\Widget\WidgetExtension'),
+            Module::described('widget', self::ROOT, 'src', 'Widget', 'Widget\WidgetExtension'),
             true,
         );
     }
@@ -287,7 +287,7 @@ final class ModuleListTest extends TestCase
      */
     public function testTheListSurvivesBeingAParameter(): void
     {
-        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension', 'wiring.neon');
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension', 'wiring.neon');
         $list = ModuleList::of(['shop' => true, 'cms' => false], self::ROOT)->with($hello, true);
 
         self::assertSame(
@@ -321,8 +321,8 @@ final class ModuleListTest extends TestCase
                 'enabled' => true,
                 'builtIn' => false,
                 'directory' => 'src/Core/Hello',
-                'namespace' => 'Example\Hello',
-                'extension' => 'Example\Hello\HelloExtension',
+                'namespace' => 'Hello',
+                'extension' => 'Hello\HelloExtension',
                 'config' => 'config/services.neon',
             ],
         ], self::ROOT);
@@ -348,8 +348,8 @@ final class ModuleListTest extends TestCase
             'enabled' => true,
             'builtIn' => false,
             'directory' => 'addons/hello',
-            'namespace' => 'Example\Hello',
-            'extension' => 'Example\Hello\HelloExtension',
+            'namespace' => 'Hello',
+            'extension' => 'Hello\HelloExtension',
             'config' => 'config/services.neon',
         ];
         $without = static function (string $key) use ($valid): array {
@@ -375,7 +375,7 @@ final class ModuleListTest extends TestCase
      */
     public function testSwitchingEverythingOnKeepsEveryDescriptor(): void
     {
-        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension');
         $list = ModuleList::of(['shop' => false, 'cms' => true], self::ROOT)->with($hello, false);
 
         $on = $list->allSwitchedOn();

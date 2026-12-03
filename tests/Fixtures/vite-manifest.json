@@ -26,5 +26,10 @@
         "file": "shop-entry-test-fixture.js",
         "src": "src/Shop/assets/entry.ts",
         "isEntry": true
+    },
+    "tests/Fixtures/addons/hello/assets/entry.ts": {
+        "file": "hello-entry-test-fixture.js",
+        "src": "tests/Fixtures/addons/hello/assets/entry.ts",
+        "isEntry": true
     }
 }

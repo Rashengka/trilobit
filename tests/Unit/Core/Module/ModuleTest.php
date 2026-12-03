@@ -88,7 +88,7 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'" . $name . "'");
 
-        Module::described($name, self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        Module::described($name, self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension');
     }
 
     /** @return iterable<string, array{string}> */
@@ -115,19 +115,19 @@ final class ModuleTest extends TestCase
             'hello',
             self::ROOT,
             'addons/greeting',
-            'Example\Greeting',
-            'Example\Greeting\Wiring\GreetingExtension',
+            'Greeting',
+            'Greeting\Wiring\GreetingExtension',
             'wiring/module.neon',
         );
 
         self::assertSame('hello', $module->name);
         self::assertSame('Hello', $module->label());
-        self::assertSame('Example\Greeting', $module->namespace());
+        self::assertSame('Greeting', $module->namespace());
         self::assertSame('/opt/app/addons/greeting', $module->directory());
         self::assertSame('addons/greeting', $module->relativeDirectory());
         self::assertSame('/opt/app/addons/greeting/wiring/module.neon', $module->configFile());
         self::assertSame('addons/greeting/wiring/module.neon', $module->relativeConfigFile());
-        self::assertSame('Example\Greeting\Wiring\GreetingExtension', $module->extensionClass());
+        self::assertSame('Greeting\Wiring\GreetingExtension', $module->extensionClass());
         self::assertFalse($module->isBuiltIn());
     }
 
@@ -138,7 +138,7 @@ final class ModuleTest extends TestCase
 
     public function testADescribedModuleKeepsItsConfigurationWhereABuiltInOneDoesUnlessItSaysOtherwise(): void
     {
-        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension');
 
         self::assertSame('/opt/app/addons/hello/config/services.neon', $module->configFile());
     }
@@ -148,7 +148,7 @@ final class ModuleTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        Module::described($name, self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+        Module::described($name, self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension');
     }
 
     /**
@@ -163,7 +163,7 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'hello'");
 
-        Module::described('hello', self::ROOT, $directory, 'Example\Hello', 'Example\Hello\HelloExtension');
+        Module::described('hello', self::ROOT, $directory, 'Hello', 'Hello\HelloExtension');
     }
 
     #[DataProvider('pathsThatAreNotInside')]
@@ -172,7 +172,7 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'hello'");
 
-        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension', $file);
+        Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\HelloExtension', $file);
     }
 
     /** @return iterable<string, array{string}> */
@@ -197,7 +197,7 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'hello'");
 
-        Module::described('hello', self::ROOT, 'addons/hello', $namespace, 'Example\Hello\HelloExtension');
+        Module::described('hello', self::ROOT, 'addons/hello', $namespace, 'Hello\HelloExtension');
     }
 
     #[DataProvider('namesThatAreNotPhpNames')]
@@ -206,7 +206,7 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'hello'");
 
-        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
+        Module::described('hello', self::ROOT, 'addons/hello', 'Hello', $class);
     }
 
     /**
@@ -221,16 +221,16 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage("'hello'");
 
-        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
+        Module::described('hello', self::ROOT, 'addons/hello', 'Hello', $class);
     }
 
     /** @return iterable<string, array{string}> */
     public static function extensionsOutsideTheNamespace(): iterable
     {
-        yield 'another module\'s' => ['Example\Other\DI\OtherExtension'];
-        yield 'beside the namespace' => ['Example\HelloExtension'];
-        yield 'in a namespace only starting the same' => ['Example\Hellos\HelloExtension'];
-        yield 'the namespace itself' => ['Example\Hello'];
+        yield 'another module\'s' => ['Other\DI\OtherExtension'];
+        yield 'beside the namespace' => ['HelloExtension'];
+        yield 'in a namespace only starting the same' => ['Hellos\HelloExtension'];
+        yield 'the namespace itself' => ['Hello'];
     }
 
     /**
@@ -242,28 +242,28 @@ final class ModuleTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('not a PHP name');
 
-        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', "Example\\Hello\\HelloExtension\n");
+        Module::described('hello', self::ROOT, 'addons/hello', 'Hello', "Hello\\HelloExtension\n");
     }
 
     /** Class names are not case-sensitive in PHP, so neither is this. */
     public function testAnExtensionInItsNamespaceWrittenInOtherLettersIsAccepted(): void
     {
-        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'example\hello\HelloExtension');
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'hello\HelloExtension');
 
-        self::assertSame('example\hello\HelloExtension', $module->extensionClass());
+        self::assertSame('hello\HelloExtension', $module->extensionClass());
     }
 
     /** @return iterable<string, array{string}> */
     public static function namesThatAreNotPhpNames(): iterable
     {
         yield 'empty' => [''];
-        yield 'with a leading separator' => ['\Example\Hello'];
-        yield 'with a trailing separator' => ['Example\Hello\\'];
-        yield 'with a doubled separator' => ['Example\\\\Hello'];
-        yield 'with a slash' => ['Example/Hello'];
-        yield 'starting with a digit' => ['Example\2Hello'];
-        yield 'with a space' => ['Example\Hello World'];
-        yield 'with a trailing newline' => ["Example\\Hello\n"];
+        yield 'with a leading separator' => ['\Hello\World'];
+        yield 'with a trailing separator' => ['Hello\World\\'];
+        yield 'with a doubled separator' => ['Hello\\\\World'];
+        yield 'with a slash' => ['Hello/World'];
+        yield 'starting with a digit' => ['Hello\2World'];
+        yield 'with a space' => ['Hello\Big World'];
+        yield 'with a trailing newline' => ["Hello\\World\n"];
     }
 
     /**
@@ -307,8 +307,8 @@ final class ModuleTest extends TestCase
             'hello',
             self::ROOT,
             'addons/greeting',
-            'Example\Greeting',
-            'Example\Greeting\Wiring\GreetingExtension',
+            'Greeting',
+            'Greeting\Wiring\GreetingExtension',
             'wiring/module.neon',
         );
 
@@ -316,8 +316,8 @@ final class ModuleTest extends TestCase
             [
                 'builtIn' => false,
                 'directory' => 'addons/greeting',
-                'namespace' => 'Example\Greeting',
-                'extension' => 'Example\Greeting\Wiring\GreetingExtension',
+                'namespace' => 'Greeting',
+                'extension' => 'Greeting\Wiring\GreetingExtension',
                 'config' => 'wiring/module.neon',
             ],
             $module->toParameter(),
@@ -341,8 +341,8 @@ final class ModuleTest extends TestCase
         Module::fromParameter('hello', self::ROOT, [
             'builtIn' => false,
             'directory' => '../hello',
-            'namespace' => 'Example\Hello',
-            'extension' => 'Example\Hello\HelloExtension',
+            'namespace' => 'Hello',
+            'extension' => 'Hello\HelloExtension',
             'config' => 'config/services.neon',
         ]);
     }
@@ -381,13 +381,13 @@ final class ModuleTest extends TestCase
      */
     public function testADescribedModuleWhoseExtensionClassIsMissingIsNotSentToTheConvention(): void
     {
-        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\NoSuchExtension');
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Hello', 'Hello\NoSuchExtension');
 
         try {
             $module->createExtension();
             self::fail('a missing extension class was accepted');
         } catch (\RuntimeException $exception) {
-            self::assertStringContainsString('Example\Hello\NoSuchExtension', $exception->getMessage());
+            self::assertStringContainsString('Hello\NoSuchExtension', $exception->getMessage());
             self::assertStringNotContainsString('/DI', $exception->getMessage());
             self::assertStringContainsString('descriptor', $exception->getMessage());
         }

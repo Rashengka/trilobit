@@ -1,0 +1,15 @@
+{templateType Hello\Presentation\Front\StatusDefaultTemplate}
+
+{block content}
+    <section class="l-stack" data-testid="hello-status">
+        <h1 data-testid="hello-status-headline">{$headline}</h1>
+
+        <ul n:if="$facts !== []" data-testid="hello-status-facts">
+            <li n:foreach="$facts as $fact">{$fact}</li>
+        </ul>
+
+        <p>
+            <a n:href=":Core:Front:Home:" data-testid="hello-status-home-link">Back to the homepage</a>
+        </p>
+    </section>
+{/block}
