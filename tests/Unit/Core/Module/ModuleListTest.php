@@ -50,6 +50,86 @@ final class ModuleListTest extends TestCase
         );
     }
 
+    public function testTheListedModulesAreBuiltInWhenOnlyTheirNamesWereGiven(): void
+    {
+        $list = ModuleList::of(['shop' => true, 'cms' => false], self::ROOT);
+
+        self::assertSame(
+            [['cms', true, '/opt/app/src/Cms'], ['shop', true, '/opt/app/src/Shop']],
+            array_map(
+                static fn(Module $module): array => [$module->name, $module->isBuiltIn(), $module->directory()],
+                $list->modules(),
+            ),
+        );
+    }
+
+    /**
+     * A described module joins the list on the same terms as a built-in one:
+     * sorted in by name, switched on or off, and handed back as itself - its
+     * own directory, not one derived from its name.
+     */
+    public function testADescribedModuleJoinsTheListAsItself(): void
+    {
+        $hello = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+
+        $list = ModuleList::of(['shop' => true, 'cms' => false], self::ROOT)->with($hello, true);
+
+        self::assertSame(['cms', 'hello', 'shop'], $list->names());
+        self::assertSame(['hello', 'shop'], $list->enabledNames());
+        self::assertTrue($list->isEnabled('hello'));
+        self::assertSame(['cms' => false, 'hello' => true, 'shop' => true], $list->all());
+        self::assertSame($hello, $list->enabled()[0]);
+        self::assertSame($hello, $list->modules()[1]);
+    }
+
+    public function testAddingAModuleLeavesTheListItWasAddedToAsItWas(): void
+    {
+        $before = ModuleList::of(['shop' => true], self::ROOT);
+
+        $before->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+
+        self::assertSame(['shop'], $before->names());
+    }
+
+    public function testADescribedModuleSwitchedOffIsListedButNotEnabled(): void
+    {
+        $list = ModuleList::of([], self::ROOT)
+            ->with(Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), false);
+
+        self::assertSame(['hello'], $list->names());
+        self::assertSame([], $list->enabled());
+    }
+
+    /**
+     * Two modules of one name would be two sets of services under one prefix
+     * and two sets of tables under one prefix. Which of them wins is not a
+     * question the list gets to answer quietly.
+     */
+    public function testASecondModuleOfTheSameNameIsRefused(): void
+    {
+        $list = ModuleList::of(['shop' => true], self::ROOT);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'shop'");
+
+        $list->with(Module::described('shop', self::ROOT, 'addons/shop', 'Example\Shop', 'Example\Shop\ShopExtension'), false);
+    }
+
+    /**
+     * A module is a path under the root every tool reads it from. One
+     * described against another checkout would be a module the boot finds and
+     * the asset build, reading this checkout, does not.
+     */
+    public function testAModuleDescribedAgainstAnotherRootIsRefused(): void
+    {
+        $list = ModuleList::of([], self::ROOT);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('/opt/elsewhere');
+
+        $list->with(Module::described('hello', '/opt/elsewhere', 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension'), true);
+    }
+
     public function testTheDeclaredListIsReadFromTheConfigurationFile(): void
     {
         $file = $this->neon(<<<'NEON'

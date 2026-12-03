@@ -7,43 +7,131 @@ namespace Trilobit\Core\Module;
 use Nette\DI\CompilerExtension;
 
 /**
- * One module, as the name in the configuration implies it.
+ * One module, as a descriptor: what it is called, where it lives, which
+ * namespace its classes are in, which configuration file the boot loads for
+ * it and which compiler extension registers it.
  *
- * A module is declared by a single word - `blog: true` - and everything else
- * follows from it by convention: the directory it lives in, the namespace its
- * classes are in, the configuration file the boot loads, the compiler
- * extension the boot instantiates. Nothing about a module is configured twice.
+ * Core works with a module through this and through nothing else. It holds no
+ * list of module names, no map from a name to a class and no branch on one
+ * being enabled; it asks the descriptor, and the answer is the same kind of
+ * answer for the fourth module somebody writes as for the first three.
  *
- * That is what lets Core work with a module it has never heard of. Core holds
- * no list of module names, no map from a name to a class, and no branch on one
- * being enabled; it holds this rule, and the rule is the same for the fourth
- * module somebody writes as for the first three.
+ * There are two ways to come by one. A built-in module - one that ships in
+ * this repository under src/ - is declared by a single word in
+ * config/modules.neon, and everything else follows from that word by
+ * convention; see named(). A module that does not live under src/ cannot be
+ * found by that convention, so it is described instead: every value is given,
+ * checked once, and from then on answered as given; see described(). Nothing
+ * downstream asks which of the two a module is, with one exception that is the
+ * point of asking: the suite building every combination of modules builds
+ * them for the built-in ones only; see isBuiltIn().
+ *
+ * The name is more than a label. It is the prefix of the module's services in
+ * the container and the prefix of its tables in the database (see
+ * Trilobit\Core\Doctrine\TableName::prefixOf()), which is why the list refuses
+ * a second module of a name it already has rather than merging the two.
  */
 final readonly class Module
 {
+    /** Where a built-in module keeps its configuration, and where a described one does unless it says otherwise. */
+    public const string DEFAULT_CONFIG_FILE = 'config/services.neon';
+
     /**
-     * A module name is one lower-case word, because it becomes a directory
-     * name, a namespace segment and a service prefix at once. Refusing
-     * anything else here is cheaper than discovering half way through a
-     * compile that a name was a path fragment.
+     * A module name is one lower-case word, because it becomes a service
+     * prefix, a table prefix and - for a built-in module - a directory name and
+     * a namespace segment at once. Refusing anything else here is cheaper than
+     * discovering half way through a compile that a name was a path fragment.
      */
     private const string NAME_PATTERN = '#^[a-z][a-z0-9]*$#';
 
+    /**
+     * One segment of a path inside a directory. The path is written one way
+     * only: segments joined by a single forward slash, none of them empty, `.`
+     * or `..`, and no drive. Anything else either leaves the directory or names
+     * the same place a second way, and a module some tools find under one
+     * spelling and others under another is a module half of them do not find.
+     */
+    private const string SEGMENT_PATTERN = '#^[A-Za-z0-9_][A-Za-z0-9_.-]*$#';
+
+    /** A namespace or a class name, written without the leading separator. */
+    private const string PHP_NAME_PATTERN = '#^[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*(?:\\\[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*)*$#';
+
+    /**
+     * @param string $relativeDirectory relative to $rootDirectory
+     * @param string $configFile relative to the module's own directory
+     */
     private function __construct(
         public string $name,
         private string $rootDirectory,
+        private string $relativeDirectory,
+        private string $namespace,
+        private string $extensionClass,
+        private string $configFile,
+        private bool $builtIn,
     ) {}
 
+    /**
+     * A built-in module, everything about which follows from its name by the
+     * convention every module under src/ keeps: `blog` lives in src/Blog, its
+     * classes are in Trilobit\Blog, its configuration is
+     * src/Blog/config/services.neon and it is registered by
+     * Trilobit\Blog\DI\BlogExtension. Nothing about it is configured twice.
+     */
     public static function named(string $name, string $rootDirectory): self
     {
-        if (preg_match(self::NAME_PATTERN, $name) !== 1) {
-            throw new \InvalidArgumentException(sprintf(
-                "'%s' is not a module name; a module name is one lower-case word starting with a letter.",
-                $name,
-            ));
-        }
+        self::assertName($name);
 
-        return new self($name, $rootDirectory);
+        $label = ucfirst($name);
+        $namespace = 'Trilobit\\' . $label;
+
+        return new self(
+            $name,
+            $rootDirectory,
+            'src/' . $label,
+            $namespace,
+            $namespace . '\DI\\' . $label . 'Extension',
+            self::DEFAULT_CONFIG_FILE,
+            true,
+        );
+    }
+
+    /**
+     * A module that says where it is rather than having it derived.
+     *
+     * Every value is checked here, once and loudly, so that a mistake in a
+     * descriptor is a sentence at the start of the boot rather than a missing
+     * service half way through a compile. The directory has to be inside the
+     * root, because every tool - the boot, the asset build, the stylesheet,
+     * the architecture rules - sees a module as one path from the root; a
+     * module that does not ship in src/ lives under addons/ or vendor/.
+     *
+     * @param string $relativeDirectory relative to $rootDirectory, e.g. "addons/hello"
+     * @param string $configFile relative to the module's own directory
+     */
+    public static function described(
+        string $name,
+        string $rootDirectory,
+        string $relativeDirectory,
+        string $namespace,
+        string $extensionClass,
+        string $configFile = self::DEFAULT_CONFIG_FILE,
+    ): self {
+        self::assertName($name);
+        self::assertInside($name, 'directory', $relativeDirectory, 'the root');
+        self::assertInside($name, 'configuration file', $configFile, 'its directory');
+        self::assertPhpName($name, 'namespace', $namespace);
+        self::assertPhpName($name, 'extension class', $extensionClass);
+
+        return new self($name, $rootDirectory, $relativeDirectory, $namespace, $extensionClass, $configFile, false);
+    }
+
+    /**
+     * Whether this module ships in this repository under src/ and is found by
+     * the convention named() keeps, rather than being described.
+     */
+    public function isBuiltIn(): bool
+    {
+        return $this->builtIn;
     }
 
     /** The name as it appears in class names: `blog` becomes `Blog`. */
@@ -54,49 +142,101 @@ final readonly class Module
 
     public function namespace(): string
     {
-        return 'Trilobit\\' . $this->label();
+        return $this->namespace;
+    }
+
+    /** The checkout this module is a module of; its directory is under it. */
+    public function rootDirectory(): string
+    {
+        return $this->rootDirectory;
     }
 
     public function directory(): string
     {
-        return $this->rootDirectory . '/' . $this->relativeDirectory();
+        return $this->rootDirectory . '/' . $this->relativeDirectory;
     }
 
     /** The directory as the manifest and the asset build refer to it. */
     public function relativeDirectory(): string
     {
-        return 'src/' . $this->label();
+        return $this->relativeDirectory;
     }
 
     /**
-     * The configuration a module brings with it: its own services, and later
-     * its own entity mapping and migration directory. A switched-off module's
-     * file is never loaded, which is what will keep its tables out of reach of
-     * the schema tools rather than merely out of the menu.
+     * The configuration a module brings with it: its own services, its own
+     * entity mapping and its own migration directory. A switched-off module's
+     * file is never loaded, which is what keeps its tables out of reach of the
+     * schema tools rather than merely out of the menu. Inside it,
+     * `%module.dir%` stands for directory(); see ModuleConfiguration.
      */
     public function configFile(): string
     {
-        return $this->directory() . '/config/services.neon';
+        return $this->directory() . '/' . $this->configFile;
+    }
+
+    /** The same file as the manifest refers to it: relative to the root. */
+    public function relativeConfigFile(): string
+    {
+        return $this->relativeDirectory . '/' . $this->configFile;
     }
 
     public function extensionClass(): string
     {
-        return $this->namespace() . '\\DI\\' . $this->label() . 'Extension';
+        return $this->extensionClass;
     }
 
     public function createExtension(): CompilerExtension
     {
-        $class = $this->extensionClass();
+        $class = $this->extensionClass;
         if (!class_exists($class) || !is_subclass_of($class, CompilerExtension::class)) {
             throw new \RuntimeException(sprintf(
-                "Module '%s' is switched on, but %s is not a %s. Every module is registered by a class of that name in %s/DI.",
+                "Module '%s' is switched on, but %s is not a %s. %s",
                 $this->name,
                 $class,
                 CompilerExtension::class,
-                $this->relativeDirectory(),
+                $this->builtIn
+                    ? sprintf('Every module is registered by a class of that name in %s/DI.', $this->relativeDirectory)
+                    : "It is the class the module's descriptor names as its extension.",
             ));
         }
 
         return new $class();
+    }
+
+    private static function assertName(string $name): void
+    {
+        if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+            throw new \InvalidArgumentException(sprintf(
+                "'%s' is not a module name; a module name is one lower-case word starting with a letter.",
+                $name,
+            ));
+        }
+    }
+
+    private static function assertInside(string $name, string $what, string $path, string $inside): void
+    {
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '..' || preg_match(self::SEGMENT_PATTERN, $segment) !== 1) {
+                throw new \InvalidArgumentException(sprintf(
+                    "The %s of module '%s' is '%s'; it has to be a relative path inside %s, its segments joined by single forward slashes, none of them '.' or '..'.",
+                    $what,
+                    $name,
+                    $path,
+                    $inside,
+                ));
+            }
+        }
+    }
+
+    private static function assertPhpName(string $name, string $what, string $value): void
+    {
+        if (preg_match(self::PHP_NAME_PATTERN, $value) !== 1) {
+            throw new \InvalidArgumentException(sprintf(
+                "The %s of module '%s' is '%s', which is not a PHP name; it is written without a leading backslash.",
+                $what,
+                $name,
+                $value,
+            ));
+        }
     }
 }
