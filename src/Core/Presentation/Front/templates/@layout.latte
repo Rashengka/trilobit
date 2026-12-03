@@ -17,6 +17,10 @@
  * navigation to the side of the page without this file changing and without the
  * order of the elements changing either. Reordering by theme is deliberately not
  * something this design system does; see .ai/plans/01d-design-system.md.
+ *
+ * A module's template extends this by name, {layout core('front')}, from
+ * wherever the module lives (Trilobit\Core\Presentation\Layout\CoreLayouts).
+ * What it may fill is two blocks: content and scripts.
  *}
 
 {import '../../components/site-header.latte'}

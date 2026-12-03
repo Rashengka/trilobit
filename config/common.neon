@@ -98,8 +98,13 @@ latte:
     # {specimen}, which the style guide draws every specimen with: the specimen
     # itself, the HTML it came out as and the Latte it was written in, all from
     # one place. See Trilobit\Core\Presentation\Styleguide\SpecimenNode.
+    #
+    # core(), which names one of Core's layouts wherever the template asking
+    # for it lives: {layout core('front')}. See
+    # Trilobit\Core\Presentation\Layout\CoreLayouts.
     extensions:
         - Trilobit\Core\Presentation\Styleguide\SpecimenExtension
+        - Trilobit\Core\Presentation\Layout\CoreLayouts
 
 http:
     frames: SAMEORIGIN

@@ -11,6 +11,7 @@ use Trilobit\Core\Navigation\NavigationEntry;
 use Trilobit\Core\Preference\PreferenceCatalogue;
 use Trilobit\Core\Preference\RememberedPreferences;
 use Trilobit\Core\Presentation\Front\Navigation\NavigationItem;
+use Trilobit\Core\Presentation\Layout\CoreLayouts;
 use Trilobit\Core\Presentation\Link\Destinations;
 
 /**
@@ -26,7 +27,9 @@ use Trilobit\Core\Presentation\Link\Destinations;
  * by writing a path into every one of its own.
  *
  * The layout stays last in the list, so a module that does want its own layout
- * simply has one and it wins.
+ * simply has one and it wins. That layout reaches Core's by name,
+ * `{layout core('front')}`, which is the same file this falls back on - see
+ * Trilobit\Core\Presentation\Layout\CoreLayouts.
  *
  * The dependencies arrive through inject methods rather than through the
  * constructor. A constructor argument here would have to be repeated by every
@@ -56,7 +59,7 @@ abstract class FrontPresenter extends Presenter
     public function formatLayoutTemplateFiles(): array
     {
         $files = parent::formatLayoutTemplateFiles();
-        $files[] = __DIR__ . '/templates/@layout.latte';
+        $files[] = CoreLayouts::path('front');
 
         return $files;
     }
