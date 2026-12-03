@@ -153,8 +153,13 @@ final class CoreExtension extends CompilerExtension
      * Every tag a module hands Core something through, and so every tag whose
      * services have to have an owner. The console's tag is not among them: a
      * command is the framework's to find, not a contribution Core collects.
+     *
+     * Public so that the suite walks this list rather than a copy of it, and
+     * can hold it against every public tag constant above: a tag declared for
+     * modules and left out of here would carry contributions whose owner
+     * nobody checks.
      */
-    private const array CONTRIBUTION_TAGS = [
+    public const array CONTRIBUTION_TAGS = [
         self::TAG_ROUTE_PROVIDER,
         self::TAG_ADMIN_MENU_PROVIDER,
         self::TAG_SIGNPOST_PROVIDER,
@@ -209,7 +214,7 @@ final class CoreExtension extends CompilerExtension
      * checked it, read once so that the collectors and the list of owners are
      * handed the same services in the same order.
      *
-     * @var array<string, array<string, mixed>> tag => service name => tag value
+     * @var array<string, array<string, array{value: mixed, owner: string}>> tag => service name => what it carries
      */
     private array $contributions = [];
 
@@ -765,14 +770,13 @@ final class CoreExtension extends CompilerExtension
         $this->service('permissionStructure')->setArgument('providers', $this->taggedServices(self::TAG_RESOURCE_PROVIDER));
         $this->service('ports')->setArguments([$this->taggedPorts()]);
 
-        $owners = [];
-        foreach ($this->contributions as $tag => $services) {
-            foreach (array_keys($services) as $name) {
-                $owners[$tag][$name] = $this->ownerOf($name);
-            }
-        }
-
-        $this->service('contributionOwners')->setArguments([$owners]);
+        $this->service('contributionOwners')->setArguments([array_map(
+            static fn(array $services): array => array_map(
+                static fn(array $contribution): string => $contribution['owner'],
+                $services,
+            ),
+            $this->contributions,
+        )]);
     }
 
     /**
@@ -790,9 +794,18 @@ final class CoreExtension extends CompilerExtension
      *
      * What it does not stop is a module registering a service under somebody
      * else's prefix. The prefix is a convention an extension may ignore, and
-     * against that stands review of the module's code, not this.
+     * against that stands review of the module's code, not this. Nor does it
+     * ask where a named service was declared: one with a valid prefix passes
+     * wherever it comes from, an installation's config/local.neon included, so
+     * a `core.` service written there counts as Core's own contribution.
+     * Against that stands review of the installation's configuration, the way
+     * review of a module's code stands against a module using another's
+     * prefix.
      *
-     * @return array<string, array<string, mixed>> tag => service name => tag value
+     * The owner is worked out once, here, and handed on beside the tag value,
+     * so that the collections and the list of owners are made of one reading.
+     *
+     * @return array<string, array<string, array{value: mixed, owner: string}>> tag => service name => what it carries
      */
     private function ownedContributions(): array
     {
@@ -820,7 +833,7 @@ final class CoreExtension extends CompilerExtension
                     ));
                 }
 
-                $contributions[$tag][$name] = $value;
+                $contributions[$tag][$name] = ['value' => $value, 'owner' => $owner];
             }
         }
 
@@ -1229,12 +1242,32 @@ final class CoreExtension extends CompilerExtension
     }
 
     /**
+     * What ownedContributions() kept under one tag.
+     *
+     * A tag it did not check is refused rather than answered with nothing: an
+     * empty collection reads exactly like a build whose modules contribute
+     * nothing, so a tag missing from CONTRIBUTION_TAGS would otherwise switch
+     * its whole collection off without a word.
+     *
+     * @return array<string, array{value: mixed, owner: string}>
+     */
+    private function contributionsTo(string $tag): array
+    {
+        return $this->contributions[$tag] ?? throw new InvalidStateException(sprintf(
+            "Tag '%s' is not among the contribution tags whose owners have been checked, so nothing is collected through it. "
+            . 'A tag modules hand things to Core through belongs in %s::CONTRIBUTION_TAGS.',
+            $tag,
+            self::class,
+        ));
+    }
+
+    /**
      * @return list<Reference>
      */
     private function taggedServices(string $tag): array
     {
         $references = [];
-        foreach (array_keys($this->contributions[$tag] ?? []) as $name) {
+        foreach (array_keys($this->contributionsTo($tag)) as $name) {
             $references[] = new Reference($name);
         }
 
@@ -1247,7 +1280,7 @@ final class CoreExtension extends CompilerExtension
     private function taggedPorts(): array
     {
         $ports = [];
-        foreach ($this->contributions[self::TAG_PORT] ?? [] as $name => $port) {
+        foreach ($this->contributionsTo(self::TAG_PORT) as $name => ['value' => $port]) {
             if (!is_string($port) || !interface_exists($port)) {
                 throw new InvalidStateException(sprintf(
                     "Service '%s' is tagged %s, so the tag value has to be the port interface it implements; got %s.",

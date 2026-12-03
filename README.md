@@ -126,7 +126,12 @@ tagged service whose prefix is neither `core` nor a module that is switched
 on - a nameless service from a configuration file, a name without a prefix,
 the prefix of a switched-off module - stops the container from compiling,
 because a contribution nobody owns is one that switching its module off
-would not take away.
+would not take away. The prefix is all that is read: a named service with a
+valid prefix passes wherever it is declared, an installation's
+`config/local.neon` included, so a `core.` service written there counts as
+Core's own contribution. Against that stands review of the installation's
+configuration, as review of a module's code stands against a module
+registering a service under another module's prefix.
 
 After changing the file, run `bin/trilobit app:warmup`. It rewrites
 `var/build/modules.json` - each enabled module's descriptor: `name`,

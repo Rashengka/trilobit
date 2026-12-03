@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Trilobit\Core\Module;
 
+use Nette\InvalidStateException;
+
 /**
  * Whose each contribution is: for every tag Core collects through, the
  * services carrying it and the owner of each - Core itself, or a module that
@@ -33,24 +35,27 @@ final readonly class ContributionOwners
     /** @return list<string> the owner of every contribution under the tag, in collector order */
     public function ownersOf(string $tag): array
     {
-        return array_values($this->owners[$tag] ?? []);
+        return array_values($this->under($tag));
     }
 
     /** @return list<string> the services contributing under the tag, in collector order */
     public function servicesOf(string $tag): array
     {
-        return array_keys($this->owners[$tag] ?? []);
+        return array_keys($this->under($tag));
     }
 
-    /** Whose the service is, or null when it contributes under none of Core's tags. */
-    public function ownerOfService(string $service): ?string
+    /**
+     * A tag nothing is collected through is refused rather than answered with
+     * an empty list, which would read as "nothing contributes here" - the
+     * answer a misspelt tag in a filter would otherwise get without a word.
+     *
+     * @return array<string, string>
+     */
+    private function under(string $tag): array
     {
-        foreach ($this->owners as $contributions) {
-            if (isset($contributions[$service])) {
-                return $contributions[$service];
-            }
-        }
-
-        return null;
+        return $this->owners[$tag] ?? throw new InvalidStateException(sprintf(
+            "'%s' is not a tag contributions are collected through.",
+            $tag,
+        ));
     }
 }

@@ -8,6 +8,7 @@ use Nette\DI\Container;
 use Nette\InvalidStateException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use ReflectionProperty;
 use Trilobit\Core\Admin\Menu\Menu;
 use Trilobit\Core\Bootstrap;
@@ -39,18 +40,47 @@ use Trilobit\Tests\Modules;
 #[CoversNothing]
 final class EveryContributionHasAnOwnerTest extends TestCase
 {
-    /** Every tag Core collects contributions through. */
-    private const array TAGS = [
-        CoreExtension::TAG_ROUTE_PROVIDER,
-        CoreExtension::TAG_ADMIN_MENU_PROVIDER,
-        CoreExtension::TAG_SIGNPOST_PROVIDER,
-        CoreExtension::TAG_EVENT_LISTENER,
-        CoreExtension::TAG_PORT,
-        CoreExtension::TAG_CONTENT_TYPE_PROVIDER,
-        CoreExtension::TAG_SEED_PROVIDER,
-        CoreExtension::TAG_NAVIGATION_CONTRIBUTOR,
-        CoreExtension::TAG_RESOURCE_PROVIDER,
-    ];
+    /**
+     * The list the check reads is the one this suite walks, so it has to be
+     * complete: a tag Core declares for modules to hand things through and
+     * leaves out of it would carry contributions nobody checks the owner of.
+     * Every public tag constant is such a tag; the console's is private,
+     * because a command is the framework's to find.
+     */
+    public function testEveryPublicTagOfCoreIsAContributionTag(): void
+    {
+        $declared = [];
+        foreach (new ReflectionClass(CoreExtension::class)->getReflectionConstants() as $constant) {
+            if ($constant->isPublic() && str_starts_with($constant->getName(), 'TAG_')) {
+                $value = $constant->getValue();
+                self::assertIsString($value, $constant->getName());
+                $declared[] = $value;
+            }
+        }
+
+        self::assertNotSame([], $declared);
+        self::assertSame([], array_values(array_diff($declared, CoreExtension::CONTRIBUTION_TAGS)));
+    }
+
+    /**
+     * A filter written later asks by tag, and a misspelt tag answered with an
+     * empty list would read as "nothing contributes here".
+     */
+    public function testATagThatIsNotAContributionTagIsRefused(): void
+    {
+        $owners = Boot::container(Modules::allOn())->getByType(ContributionOwners::class);
+
+        try {
+            $owners->ownersOf('console.command');
+            self::fail('ownersOf() answered for a tag nothing is collected through.');
+        } catch (InvalidStateException $refusal) {
+            self::assertStringContainsString("'console.command'", $refusal->getMessage());
+        }
+
+        $this->expectException(InvalidStateException::class);
+        $this->expectExceptionMessage("'trilobit.route_providers'");
+        $owners->servicesOf('trilobit.route_providers');
+    }
 
     public function testEveryContributionInTheWidestBuildBelongsToCoreOrAnEnabledModule(): void
     {
@@ -60,7 +90,7 @@ final class EveryContributionHasAnOwnerTest extends TestCase
         $valid = ['core', ...$modules->enabledNames()];
 
         $counted = 0;
-        foreach (self::TAGS as $tag) {
+        foreach (CoreExtension::CONTRIBUTION_TAGS as $tag) {
             // The compiled container lists a tag's services by name, which is
             // not the order the collectors are handed them in; that order is
             // the next test's.
@@ -75,7 +105,6 @@ final class EveryContributionHasAnOwnerTest extends TestCase
             foreach ($services as $service) {
                 $owner = explode('.', $service, 2)[0];
                 self::assertContains($owner, $valid, sprintf('%s under %s', $service, $tag));
-                self::assertSame($owner, $owners->ownerOfService($service));
                 $expected[] = $owner;
             }
 
@@ -196,6 +225,6 @@ final class EveryContributionHasAnOwnerTest extends TestCase
 
     private function ownsSomething(ContributionOwners $owners, string $owner): bool
     {
-        return array_any(self::TAGS, static fn(string $tag): bool => in_array($owner, $owners->ownersOf($tag), true));
+        return array_any(CoreExtension::CONTRIBUTION_TAGS, static fn(string $tag): bool => in_array($owner, $owners->ownersOf($tag), true));
     }
 }
