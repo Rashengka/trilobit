@@ -81,11 +81,27 @@ parameters:
             shop: false
 ```
 
-Core is not in that list and cannot be. Everything else follows from the name
-alone - `shop` means `src/Shop`, the namespace `Trilobit\Shop`, the
-configuration file `src/Shop/config/services.neon` and the compiler extension
-`Trilobit\Shop\DI\ShopExtension` - so Core holds no list of modules and no
-condition on one being enabled.
+Core is not in that list and cannot be. Core works with a module through its
+descriptor (`Trilobit\Core\Module\Module`): its name, its directory relative
+to the root, its namespace, its compiler extension, its configuration file and
+whether it is built in. For the modules in that list - the built-in ones, which
+live under `src/` - the descriptor follows from the name alone: `shop` means
+`src/Shop`, the namespace `Trilobit\Shop`, the configuration file
+`src/Shop/config/services.neon` and the compiler extension
+`Trilobit\Shop\DI\ShopExtension`. `Module::described()` makes a descriptor
+from given values instead, each checked when it is made, with the directory
+required to be inside the root; today only the test suites make one. Either way Core holds no list of
+modules and no condition on one being enabled. The name is also the prefix of
+the module's services and of its tables, so two modules of one name are
+refused.
+
+In a module's configuration file `%module.dir%` stands for that module's own
+directory, which is how the three modules name their presenters, entities and
+migrations. It is not a parameter: the boot reads the file itself and replaces
+the placeholder in every string, key or value, before handing it on. It is not
+replaced inside a NEON entity (`Foo(%module.dir%)`), and it means nothing in a
+file that is not a module's own; in both cases the build stops on an unknown
+parameter `module`.
 
 A module that is switched off is absent rather than hidden. It registers no
 service, so nothing of it is in the compiled container; its configuration file
@@ -100,7 +116,9 @@ and the entries of the site's navigation; event listeners and ports use the
 same mechanism and are waiting for something to carry.
 
 After changing the file, run `bin/trilobit app:warmup`. It rewrites
-`var/build/modules.json` and `var/build/sources.css`, which is how the parts
+`var/build/modules.json` - each enabled module's descriptor: `name`,
+`namespace`, `directory`, `extension`, `config` (relative to the root) and
+`builtIn` - and `var/build/sources.css`, which is how the parts
 that never start PHP - the asset bundler, the stylesheet build - find out the
 same thing. Running it twice changes nothing.
 
@@ -113,7 +131,7 @@ Create `src/<Name>/DI/<Name>Extension.php` and
 line for each, and its name in the exclusion of the shared `Tests` layer.
 `config/modules.neon` is the only list of modules. The test suites take it
 from there (`Trilobit\Tests\Modules`): the combination suite builds every
-subset of it, and every build that means "every module on" switches on what
+subset of its built-in modules, and every build that means "every module on" switches on what
 it declares. A suite that builds one particular combination names the modules
 it is about, and a module it does not name is simply off, so it needs no line
 either. `tsconfig.json` reaches the modules' `assets/` by a pattern, not by a
@@ -123,6 +141,10 @@ is missing any of its lines in `deptrac.yaml`, or if no include of
 `tsconfig.json` reaches its `assets/`, and
 `deptrac analyse --fail-on-uncovered` fails if a directory under `src/` has no
 rule. The type check itself (`tsc`) is not part of `composer check`.
+
+Every built-in module doubles the number of combinations, and the suite
+holds a budget of 16 of them (`tests/Combination/BudgetTest.php`): the module
+that would take it past that is not added to the matrix as it is.
 
 Because every declared module takes part in every combination, the
 combination suite also asks each module for what every module has today: a
