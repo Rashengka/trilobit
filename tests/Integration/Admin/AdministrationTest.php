@@ -1029,6 +1029,9 @@ final class AdministrationTest extends TestCase
      * module**, and it is the one leading to a page no gate stands over - see
      * Trilobit\Tests\Double\Admin\PublicPageMenu. It is tagged the way a module
      * tags its own provider, so what the filter meets is a row like any other.
+     * It is registered under Core's prefix because a tagged service has to
+     * have an owner and a stand-in has no module of its own; which business
+     * has taken which module is not what these cases ask.
      */
     private function container(): Container
     {
@@ -1040,7 +1043,7 @@ final class AdministrationTest extends TestCase
         $container = Boot::container(
             Modules::allOn(),
             config: ['services' => [
-                'test.publicPageMenu' => [
+                'core.testPublicPageMenu' => [
                     'factory' => PublicPageMenu::class,
                     'autowired' => false,
                     'tags' => [CoreExtension::TAG_ADMIN_MENU_PROVIDER],
