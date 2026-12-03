@@ -117,6 +117,22 @@ module. Today that is routes, homepage signposts, administration menu entries
 and the entries of the site's navigation; event listeners and ports use the
 same mechanism and are waiting for something to carry.
 
+Every such contribution has an owner, and Core reads it rather than being
+told: it is the part of the service's name before the first dot - the prefix
+the module's extension registers its services under, `<name>.` - or `core.`
+for Core's own. The owners are listed, tag by tag and in the order the
+collections receive them, by `Trilobit\Core\Module\ContributionOwners`. A
+tagged service whose prefix is neither `core` nor a module that is switched
+on - a nameless service from a configuration file, a name without a prefix,
+the prefix of a switched-off module - stops the container from compiling,
+because a contribution nobody owns is one that switching its module off
+would not take away. The prefix is all that is read: a named service with a
+valid prefix passes wherever it is declared, an installation's
+`config/local.neon` included, so a `core.` service written there counts as
+Core's own contribution. Against that stands review of the installation's
+configuration, as review of a module's code stands against a module
+registering a service under another module's prefix.
+
 After changing the file, run `bin/trilobit app:warmup`. It rewrites
 `var/build/modules.json` - each enabled module's descriptor: `name`,
 `namespace`, `directory`, `extension`, `config` (relative to the root) and

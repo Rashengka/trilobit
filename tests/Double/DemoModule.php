@@ -30,6 +30,12 @@ use Trilobit\Tests\Double\Routing\DemoRoutes;
  * It is the same configuration a real module brings in its own
  * src/<Module>/config/services.neon, written in PHP so that the tags can be
  * named by their constants rather than copied as strings.
+ *
+ * Its services are registered under Core's prefix, because Core reads the
+ * owner of every tagged contribution off the prefix and refuses one that is
+ * nobody's. A stand-in has no module of its own to be owned by, and none of
+ * these suites asks what happens when one business has taken a module and
+ * another has not.
  */
 final class DemoModule
 {
@@ -59,12 +65,12 @@ final class DemoModule
             // The request the visitor made, in place of the one the test
             // runner was started with; see the class.
             'http.request' => ['factory' => StandInHttpRequest::class],
-            'demo.routes' => [
+            'core.demoRoutes' => [
                 'factory' => DemoRoutes::class,
                 'autowired' => false,
                 'tags' => [CoreExtension::TAG_ROUTE_PROVIDER],
             ],
-            'demo.contentTypes' => [
+            'core.demoContentTypes' => [
                 'factory' => DemoContentTypes::class,
                 'autowired' => false,
                 'tags' => [CoreExtension::TAG_CONTENT_TYPE_PROVIDER],
@@ -72,7 +78,7 @@ final class DemoModule
         ];
 
         if ($catalogue) {
-            $services['demo.catalogueTypes'] = [
+            $services['core.demoCatalogueTypes'] = [
                 'factory' => DemoCatalogueTypes::class,
                 'autowired' => false,
                 'tags' => [CoreExtension::TAG_CONTENT_TYPE_PROVIDER],
@@ -82,7 +88,7 @@ final class DemoModule
             // asking the container whether anything answers to that type, and
             // a service kept out of autowiring answers to nothing. A real
             // module's port implementation is registered the same way.
-            $services['demo.links'] = [
+            $services['core.demoLinks'] = [
                 'factory' => DemoLinkResolver::class,
                 'tags' => [CoreExtension::TAG_PORT => ContentLinkResolver::class],
             ];

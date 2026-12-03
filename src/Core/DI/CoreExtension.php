@@ -55,6 +55,7 @@ use Trilobit\Core\Mail\Mailers;
 use Trilobit\Core\Media\MediaLibrary;
 use Trilobit\Core\Media\MediaStorage;
 use Trilobit\Core\Media\UploadLimit;
+use Trilobit\Core\Module\ContributionOwners;
 use Trilobit\Core\Module\ModuleList;
 use Trilobit\Core\Navigation\HomeEntry;
 use Trilobit\Core\Navigation\Menus;
@@ -112,6 +113,12 @@ use Trilobit\Core\Tenancy\TenantFromHost;
  *
  * With no modules enabled every one of the collections is empty, and that is the
  * state this class is first delivered in.
+ *
+ * Every contribution has an owner, and it is Core that says which: the part of
+ * the service's name before the first dot, which is the prefix an extension
+ * registers its services under. A module therefore cannot forget to state it.
+ * A tagged service whose prefix is neither Core's nor an enabled module's
+ * stops the compilation; see ownedContributions().
  */
 final class CoreExtension extends CompilerExtension
 {
@@ -141,6 +148,28 @@ final class CoreExtension extends CompilerExtension
 
     /** Services tagged with this bring resources of their module's own; see Trilobit\Core\Security\ResourceProvider. */
     public const string TAG_RESOURCE_PROVIDER = 'trilobit.resource_provider';
+
+    /**
+     * Every tag a module hands Core something through, and so every tag whose
+     * services have to have an owner. The console's tag is not among them: a
+     * command is the framework's to find, not a contribution Core collects.
+     *
+     * Public so that the suite walks this list rather than a copy of it, and
+     * can hold it against every public tag constant above: a tag declared for
+     * modules and left out of here would carry contributions whose owner
+     * nobody checks.
+     */
+    public const array CONTRIBUTION_TAGS = [
+        self::TAG_ROUTE_PROVIDER,
+        self::TAG_ADMIN_MENU_PROVIDER,
+        self::TAG_SIGNPOST_PROVIDER,
+        self::TAG_EVENT_LISTENER,
+        self::TAG_PORT,
+        self::TAG_CONTENT_TYPE_PROVIDER,
+        self::TAG_SEED_PROVIDER,
+        self::TAG_NAVIGATION_CONTRIBUTOR,
+        self::TAG_RESOURCE_PROVIDER,
+    ];
 
     /** The console's own tag; the value is the name the command answers to. */
     private const string TAG_CONSOLE_COMMAND = 'console.command';
@@ -179,6 +208,15 @@ final class CoreExtension extends CompilerExtension
      * that moves it has to fail loudly on the next compile.
      */
     private const string BRIDGE_DEPENDENCY_FACTORY = 'nettrine.migrations.dependencyFactory';
+
+    /**
+     * What every contribution tag carries once ownedContributions() has
+     * checked it, read once so that the collectors and the list of owners are
+     * handed the same services in the same order.
+     *
+     * @var array<string, array<string, array{value: mixed, owner: string}>> tag => service name => what it carries
+     */
+    private array $contributions = [];
 
     public function getConfigSchema(): Schema
     {
@@ -646,6 +684,12 @@ final class CoreExtension extends CompilerExtension
         $builder->addDefinition($this->prefix('listeners'))
             ->setFactory(ListenerCollection::class, [[]]);
 
+        // Whose each of the contributions collected above is, filled in by
+        // beforeCompile() from the same pass the collections are. See
+        // Trilobit\Core\Module\ContributionOwners.
+        $builder->addDefinition($this->prefix('contributionOwners'))
+            ->setFactory(ContributionOwners::class, [[]]);
+
         $builder->addDefinition($this->prefix('ports'))
             ->setFactory(PortRegistry::class, [[]]);
 
@@ -705,6 +749,10 @@ final class CoreExtension extends CompilerExtension
         // from a module that implemented the port itself.
         PortFallback::register($builder, self::PORTS, $this->prefix('port'), self::TAG_PORT);
 
+        // After the fallbacks above, which are contributions of Core's own,
+        // and before anything below is handed a collection.
+        $this->contributions = $this->ownedContributions();
+
         $this->service('reservedSegments')->setArguments([
             '@' . $this->prefix('modules'),
             $this->taggedServices(self::TAG_ROUTE_PROVIDER),
@@ -721,6 +769,83 @@ final class CoreExtension extends CompilerExtension
         $this->service('seedCommand')->setArgument('providers', $this->taggedServices(self::TAG_SEED_PROVIDER));
         $this->service('permissionStructure')->setArgument('providers', $this->taggedServices(self::TAG_RESOURCE_PROVIDER));
         $this->service('ports')->setArguments([$this->taggedPorts()]);
+
+        $this->service('contributionOwners')->setArguments([array_map(
+            static fn(array $services): array => array_map(
+                static fn(array $contribution): string => $contribution['owner'],
+                $services,
+            ),
+            $this->contributions,
+        )]);
+    }
+
+    /**
+     * Every service carrying one of the contribution tags, checked to have an
+     * owner, in the order the container lists them.
+     *
+     * A service whose owner is not Core or an enabled module stops the
+     * compilation. That covers a service from a configuration file with no
+     * name of its own, which the container numbers; a name with no prefix at
+     * all; a prefix that is nobody's; and the prefix of a module this build has
+     * switched off. It fails closed on purpose: a contribution nobody owns is
+     * one that switching its module off would not take away, and one a filter
+     * by owner would have nothing to decide about - and a build serving it
+     * would look exactly like a healthy one.
+     *
+     * What it does not stop is a module registering a service under somebody
+     * else's prefix. The prefix is a convention an extension may ignore, and
+     * against that stands review of the module's code, not this. Nor does it
+     * ask where a named service was declared: one with a valid prefix passes
+     * wherever it comes from, an installation's config/local.neon included, so
+     * a `core.` service written there counts as Core's own contribution.
+     * Against that stands review of the installation's configuration, the way
+     * review of a module's code stands against a module using another's
+     * prefix.
+     *
+     * The owner is worked out once, here, and handed on beside the tag value,
+     * so that the collections and the list of owners are made of one reading.
+     *
+     * @return array<string, array<string, array{value: mixed, owner: string}>> tag => service name => what it carries
+     */
+    private function ownedContributions(): array
+    {
+        $owners = [$this->name, ...array_keys(array_filter($this->parameterArray('modules')))];
+        $contributions = [];
+        foreach (self::CONTRIBUTION_TAGS as $tag) {
+            $contributions[$tag] = [];
+            foreach ($this->getContainerBuilder()->findByTag($tag) as $key => $value) {
+                // A service the container numbered may come back as an
+                // integer key, which is exactly the case refused below.
+                $name = strval($key);
+                $owner = $this->ownerOf($name);
+                if ($owner === null || !in_array($owner, $owners, true)) {
+                    throw new InvalidStateException(sprintf(
+                        "Service '%s' is tagged %s, but %s, so it has no owner. "
+                        . 'A contribution belongs to the extension whose prefix its name begins with, '
+                        . 'and the owners this build has are (%s). '
+                        . 'This fails closed on purpose: a contribution nobody owns could not be switched off with its module.',
+                        $name,
+                        $tag,
+                        $owner === null
+                            ? 'it was registered without a module prefix, as a service with no name of its own is'
+                            : sprintf("'%s' is neither Core nor a module this build has switched on", $owner),
+                        implode(', ', $owners),
+                    ));
+                }
+
+                $contributions[$tag][$name] = ['value' => $value, 'owner' => $owner];
+            }
+        }
+
+        return $contributions;
+    }
+
+    /** The part of a service's name before the first dot, or null when it has none. */
+    private function ownerOf(string $name): ?string
+    {
+        $dot = strpos($name, '.');
+
+        return $dot === false || $dot === 0 ? null : substr($name, 0, $dot);
     }
 
     /**
@@ -1117,12 +1242,32 @@ final class CoreExtension extends CompilerExtension
     }
 
     /**
+     * What ownedContributions() kept under one tag.
+     *
+     * A tag it did not check is refused rather than answered with nothing: an
+     * empty collection reads exactly like a build whose modules contribute
+     * nothing, so a tag missing from CONTRIBUTION_TAGS would otherwise switch
+     * its whole collection off without a word.
+     *
+     * @return array<string, array{value: mixed, owner: string}>
+     */
+    private function contributionsTo(string $tag): array
+    {
+        return $this->contributions[$tag] ?? throw new InvalidStateException(sprintf(
+            "Tag '%s' is not among the contribution tags whose owners have been checked, so nothing is collected through it. "
+            . 'A tag modules hand things to Core through belongs in %s::CONTRIBUTION_TAGS.',
+            $tag,
+            self::class,
+        ));
+    }
+
+    /**
      * @return list<Reference>
      */
     private function taggedServices(string $tag): array
     {
         $references = [];
-        foreach (array_keys($this->getContainerBuilder()->findByTag($tag)) as $name) {
+        foreach (array_keys($this->contributionsTo($tag)) as $name) {
             $references[] = new Reference($name);
         }
 
@@ -1135,7 +1280,7 @@ final class CoreExtension extends CompilerExtension
     private function taggedPorts(): array
     {
         $ports = [];
-        foreach ($this->getContainerBuilder()->findByTag(self::TAG_PORT) as $name => $port) {
+        foreach ($this->contributionsTo(self::TAG_PORT) as $name => ['value' => $port]) {
             if (!is_string($port) || !interface_exists($port)) {
                 throw new InvalidStateException(sprintf(
                     "Service '%s' is tagged %s, so the tag value has to be the port interface it implements; got %s.",
