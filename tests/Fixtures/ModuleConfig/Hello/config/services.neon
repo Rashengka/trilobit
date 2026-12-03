@@ -2,11 +2,15 @@
 # The configuration of an invented module, for
 # tests/Integration/Module/ModuleDirectoryPlaceholderTest. Every value naming
 # the module's directory does so through the placeholder, in a value, in a list
-# and in a key, and the included file does the same.
+# and in a key, and the included file does the same. The second include is
+# found through a parameter the framework sets by default rather than one the
+# boot adds, so that a module's file is shown to be given the same parameters
+# as every other file; vendor/ sits in the root, so it leads back here.
 #
 
 includes:
     - included.neon
+    - %vendorDir%/../tests/Fixtures/ModuleConfig/Hello/config/through-a-default.neon
 
 parameters:
     hello:

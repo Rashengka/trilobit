@@ -54,9 +54,10 @@ final readonly class ModuleConfiguration
 
     /**
      * @param array<string, mixed> $parameters what a path in the file's
-     *     `includes` may name besides `%module.dir%` - the boot passes the
-     *     static parameters it builds with, as the framework's loader is given
-     *     them for every other file
+     *     `includes` may name besides `%module.dir%` - the boot passes every
+     *     static parameter of the configurator, the framework's defaults
+     *     included, which is what the framework's loader is given for every
+     *     other file
      */
     public static function load(Module $module, array $parameters = []): self
     {

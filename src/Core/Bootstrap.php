@@ -96,7 +96,18 @@ final class Bootstrap
         // mistake worth a word; see the onCompile handler below.
         $misconfiguration = $mode === Mode::Staging ? $gate->misconfiguration() : null;
 
-        $configurator = new Configurator();
+        // The framework's own, with one thing added: the static parameters it
+        // was given, defaults included, readable from outside. The framework
+        // hands every configuration file's includes exactly those, and a
+        // module's file is read here rather than by the framework, so it is
+        // handed them from here; see where ModuleConfiguration loads it.
+        $configurator = new class extends Configurator {
+            /** @return array<string, mixed> */
+            public function staticParameters(): array
+            {
+                return $this->staticParameters;
+            }
+        };
         // The framework registers a mailer of its own the moment nette/mail is
         // installed, and it sends through PHP's mail() - which in a container
         // with no sendmail hands the message to nothing and reports success.
@@ -183,7 +194,12 @@ final class Bootstrap
 
         $moduleFiles = [];
         foreach ($modules->enabled() as $module) {
-            $configuration = ModuleConfiguration::load($module, $parameters);
+            // Every static parameter set so far - the framework's defaults
+            // (vendorDir, tempDir, debugMode and the rest) as well as the ones
+            // above - which is what the framework gives any other file. One
+            // added to the configurator after this method returns, as a suite
+            // does, reaches the other files and not these.
+            $configuration = ModuleConfiguration::load($module, $configurator->staticParameters());
             foreach ($configuration->sections() as $section) {
                 $configurator->addConfig($section);
             }
@@ -194,17 +210,14 @@ final class Bootstrap
             $configurator->addConfig($file);
         }
 
-        // Not for the cache key: that changes with what the module files say
-        // already, because the arrays handed over above are part of it. This
-        // is for the framework's own freshness check in debug mode, which
+        // A second safeguard, not the guard. A change to a module's file or to
+        // any file it includes already changes the cache key: the files are
+        // parsed above on every request, and the sections they yield are the
+        // arrays handed over, which are part of the key. This names the same
+        // files to the framework's own freshness check in debug mode, which
         // compares the modification times of the files a container was
-        // compiled from, and knows only the files it was handed by path. A
-        // module's file and everything it includes are named here so that the
-        // check covers them as it covers every other file. What guards a
-        // change to the module's own file is the cache key, through the arrays
-        // and through configHash; what guards a change to a file it includes
-        // is this line alone, and no test covers it - it would take changing a
-        // file under a debug-mode build between two compilations.
+        // compiled from and otherwise knows only the files handed over by
+        // path - so that check sees them as it sees every other file.
         $configurator->onCompile[] = static function (Configurator $configurator, Compiler $compiler) use ($moduleFiles): void {
             $compiler->addDependencies($moduleFiles);
         };
