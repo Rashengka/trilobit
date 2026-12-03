@@ -308,8 +308,8 @@ final readonly class ModuleList
      * prefix of the other - or, with $inside false, whether they are the same
      * or $one is around $other, with $one inside $other allowed. Without
      * regard to case: the filesystem a checkout most often sits on does not
-     * tell addons/hello from addons/Hello, and PHP does not tell
-     * Example\hello from Example\Hello.
+     * tell addons/thing from addons/Thing, and PHP does not tell
+     * thing\X from Thing\X.
      */
     private function overlaps(string $one, string $other, string $separator, bool $inside = true): bool
     {

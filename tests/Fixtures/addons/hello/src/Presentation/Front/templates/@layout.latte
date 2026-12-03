@@ -1,0 +1,9 @@
+{layout core('front')}
+
+{* Core's front layout by name: a path relative to this file would lead
+   nowhere, because this module does not live beside Core. Only the shared
+   bundle gains the module's own entry point. *}
+{block scripts}
+    {include parent}
+    {asset 'vite:tests/Fixtures/addons/hello/assets/entry.ts'}
+{/block}

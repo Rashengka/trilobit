@@ -80,7 +80,7 @@ final class BuildManifestTest extends TestCase
     public function testADescribedModuleIsWrittenDownAsItIsDescribed(): void
     {
         $manifest = new BuildManifest(ModuleList::of([], $this->root)->with(
-            Module::described('hello', $this->root, 'addons/greeting', 'Example\Greeting', 'Example\Greeting\GreetingExtension', 'wiring.neon'),
+            Module::described('hello', $this->root, 'addons/greeting', 'Greeting', 'Greeting\GreetingExtension', 'wiring.neon'),
             true,
         ));
 
@@ -90,9 +90,9 @@ final class BuildManifestTest extends TestCase
         self::assertSame(
             [[
                 'name' => 'hello',
-                'namespace' => 'Example\Greeting',
+                'namespace' => 'Greeting',
                 'directory' => 'addons/greeting',
-                'extension' => 'Example\Greeting\GreetingExtension',
+                'extension' => 'Greeting\GreetingExtension',
                 'config' => 'addons/greeting/wiring.neon',
                 'builtIn' => false,
             ]],

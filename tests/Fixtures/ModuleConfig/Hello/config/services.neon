@@ -7,8 +7,9 @@
 # file is shown to be given the same parameters as every other file: %wwwDir%,
 # which the boot sets to the root's www/, so the path leads back here wherever
 # vendor/ is installed; and %consoleMode%, which the boot leaves to the
-# framework's defaults. A suite always runs from a console, where it is true
-# and reads as 1 inside a string.
+# framework's defaults. From a console it is true and reads as 1 inside a
+# string; under any other server API it is false and reads as nothing, so
+# there is a file for each and both say the same.
 #
 
 includes:
@@ -21,5 +22,5 @@ parameters:
         presentation: %module.dir%/Presentation
         directories: [%module.dir%/One, %module.dir%/Two]
         byDirectory:
-            '%module.dir%/Migrations': Example\Hello\Migrations
+            '%module.dir%/Migrations': Hello\Migrations
         untouched: 42

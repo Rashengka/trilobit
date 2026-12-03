@@ -51,7 +51,7 @@ final class ModuleDirectoryPlaceholderTest extends TestCase
             [
                 'presentation' => $directory . '/Presentation',
                 'directories' => [$directory . '/One', $directory . '/Two'],
-                'byDirectory' => [$directory . '/Migrations' => 'Example\Hello\Migrations'],
+                'byDirectory' => [$directory . '/Migrations' => 'Hello\Migrations'],
                 'untouched' => 42,
             ],
             $container->getParameter('hello'),

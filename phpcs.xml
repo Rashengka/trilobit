@@ -178,6 +178,12 @@
             <property name="rootNamespaces" type="array">
                 <element key="src" value="Trilobit"/>
                 <element key="tests" value="Trilobit\Tests"/>
+                <!--
+                    The add-on the suite describes outside src/: a module of a
+                    namespace of its own, autoloaded from here by
+                    tests/bootstrap.php.
+                -->
+                <element key="tests/Fixtures/addons/hello/src" value="Hello"/>
             </property>
         </properties>
     </rule>

@@ -12,6 +12,7 @@ use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 use Nette\DI\Container;
 use Trilobit\Core\Bootstrap;
+use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Modules;
 
@@ -34,6 +35,9 @@ final class Mapping
 
     private static ?Container $container = null;
 
+    /** @var array<string, list<ClassMetadata<object>>> keyed by the build's module parameter */
+    private static array $builds = [];
+
     /**
      * Every entity of the application, from a build containing every module.
      *
@@ -47,6 +51,21 @@ final class Mapping
 
         return self::$application = self::sorted(
             self::container()->getByType(EntityManagerInterface::class)->getMetadataFactory()->getAllMetadata(),
+        );
+    }
+
+    /**
+     * Every entity of a build made of $modules - one with an add-on in it,
+     * say, whose entities a build of the declared modules does not have.
+     *
+     * @return list<ClassMetadata<object>>
+     */
+    public static function ofBuild(ModuleList $modules): array
+    {
+        $key = serialize($modules->toParameter());
+
+        return self::$builds[$key] ??= self::sorted(
+            Boot::container($modules)->getByType(EntityManagerInterface::class)->getMetadataFactory()->getAllMetadata(),
         );
     }
 
