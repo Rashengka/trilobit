@@ -8,7 +8,7 @@ use Nette\Utils\FileSystem;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * The console entry point, run the way a person or a deployment script runs
@@ -36,7 +36,7 @@ final class WarmupCommandTest extends TestCase
         $manifest = json_decode(FileSystem::read($root . '/var/build/modules.json'), true, flags: JSON_THROW_ON_ERROR);
 
         self::assertSame(
-            ModuleList::fromNeon($root . '/config/modules.neon', $root)->enabledNames(),
+            Modules::declaredList($root)->enabledNames(),
             array_map(static fn(array $module): string => $module['name'], $manifest['modules']),
         );
     }

@@ -10,12 +10,12 @@ use PHPUnit\Framework\TestCase;
 use Trilobit\Core\Module\Module;
 
 /**
- * One module, seen as the handful of paths and class names its name implies.
+ * One module, seen as the handful of paths and class names that describe it.
  *
- * Everything here is derived from the name rather than configured, which is
- * what lets Core work with a module it has never heard of: the configuration
- * says `shop: true` and nothing else, and the file to load and the class to
- * instantiate follow from that one word.
+ * A built-in module derives all of them from its name, which is what lets the
+ * configuration say `shop: true` and nothing else. A described module is given
+ * them instead, and the claims about it are that it answers with what it was
+ * given and that what it was given is checked before anything uses it.
  */
 #[CoversClass(Module::class)]
 final class ModuleTest extends TestCase
@@ -66,6 +66,159 @@ final class ModuleTest extends TestCase
         yield 'with a space' => ['web shop'];
     }
 
+    public function testAModuleNamedByTheConventionIsBuiltIn(): void
+    {
+        self::assertTrue(Module::named('widget', self::ROOT)->isBuiltIn());
+    }
+
+    /**
+     * A described module says where it is rather than having it derived, so
+     * the convention above must not leak into any of its answers: the values
+     * here are chosen so that none of them is what the name would imply.
+     */
+    public function testADescribedModuleAnswersWithWhatItsDescriptorSays(): void
+    {
+        $module = Module::described(
+            'hello',
+            self::ROOT,
+            'addons/greeting',
+            'Example\Greeting',
+            'Example\Greeting\Wiring\GreetingExtension',
+            'wiring/module.neon',
+        );
+
+        self::assertSame('hello', $module->name);
+        self::assertSame('Hello', $module->label());
+        self::assertSame('Example\Greeting', $module->namespace());
+        self::assertSame('/opt/app/addons/greeting', $module->directory());
+        self::assertSame('addons/greeting', $module->relativeDirectory());
+        self::assertSame('/opt/app/addons/greeting/wiring/module.neon', $module->configFile());
+        self::assertSame('addons/greeting/wiring/module.neon', $module->relativeConfigFile());
+        self::assertSame('Example\Greeting\Wiring\GreetingExtension', $module->extensionClass());
+        self::assertFalse($module->isBuiltIn());
+    }
+
+    public function testABuiltInModuleSaysWhereItsConfigurationIsFromTheRoot(): void
+    {
+        self::assertSame('src/Widget/config/services.neon', Module::named('widget', self::ROOT)->relativeConfigFile());
+    }
+
+    public function testADescribedModuleKeepsItsConfigurationWhereABuiltInOneDoesUnlessItSaysOtherwise(): void
+    {
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+
+        self::assertSame('/opt/app/addons/hello/config/services.neon', $module->configFile());
+    }
+
+    #[DataProvider('namesThatAreNotAllowed')]
+    public function testADescribedModuleIsHeldToTheSameNames(string $name): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Module::described($name, self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension');
+    }
+
+    /**
+     * Every tool - the boot, the asset build, the stylesheet, deptrac - sees a
+     * module as one path under the root. A directory that leaves the root, or
+     * that names the same place two ways, would be a module some of them find
+     * and others do not.
+     */
+    #[DataProvider('pathsThatAreNotInside')]
+    public function testADescribedModuleLivesInsideTheRoot(string $directory): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, $directory, 'Example\Hello', 'Example\Hello\HelloExtension');
+    }
+
+    #[DataProvider('pathsThatAreNotInside')]
+    public function testADescribedModulesConfigurationLivesInsideTheModule(string $file): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\HelloExtension', $file);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function pathsThatAreNotInside(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'absolute' => ['/opt/elsewhere/hello'];
+        yield 'walking up the tree' => ['../hello'];
+        yield 'walking up half way' => ['addons/../../hello'];
+        yield 'the same directory' => ['.'];
+        yield 'not normalized' => ['addons/./hello'];
+        yield 'with a doubled separator' => ['addons//hello'];
+        yield 'with a trailing separator' => ['addons/hello/'];
+        yield 'with a backslash' => ['addons\hello'];
+        yield 'with a drive' => ['C:/hello'];
+    }
+
+    #[DataProvider('namesThatAreNotPhpNames')]
+    public function testADescribedModulesNamespaceIsAPhpNamespace(string $namespace): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, 'addons/hello', $namespace, 'Example\Hello\HelloExtension');
+    }
+
+    #[DataProvider('namesThatAreNotPhpNames')]
+    public function testADescribedModulesExtensionIsAPhpClassName(string $class): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
+    }
+
+    /**
+     * The extension is the class the boot registers under the module's name,
+     * so it has to be the module's own. One named from somewhere else - another
+     * module's, say - would register that module under this one's prefix,
+     * whether or not that module is switched on.
+     */
+    #[DataProvider('extensionsOutsideTheNamespace')]
+    public function testADescribedModulesExtensionIsInItsOwnNamespace(string $class): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("'hello'");
+
+        Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', $class);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function extensionsOutsideTheNamespace(): iterable
+    {
+        yield 'another module\'s' => ['Example\Other\DI\OtherExtension'];
+        yield 'beside the namespace' => ['Example\HelloExtension'];
+        yield 'in a namespace only starting the same' => ['Example\Hellos\HelloExtension'];
+        yield 'the namespace itself' => ['Example\Hello'];
+    }
+
+    /** Class names are not case-sensitive in PHP, so neither is this. */
+    public function testAnExtensionInItsNamespaceWrittenInOtherLettersIsAccepted(): void
+    {
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'example\hello\HelloExtension');
+
+        self::assertSame('example\hello\HelloExtension', $module->extensionClass());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namesThatAreNotPhpNames(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'with a leading separator' => ['\Example\Hello'];
+        yield 'with a trailing separator' => ['Example\Hello\\'];
+        yield 'with a doubled separator' => ['Example\\\\Hello'];
+        yield 'with a slash' => ['Example/Hello'];
+        yield 'starting with a digit' => ['Example\2Hello'];
+        yield 'with a space' => ['Example\Hello World'];
+    }
+
     public function testAModuleWhoseExtensionClassIsMissingSaysWhichClassItLookedFor(): void
     {
         $module = Module::named('nosuchmodule', self::ROOT);
@@ -74,5 +227,25 @@ final class ModuleTest extends TestCase
         $this->expectExceptionMessage('Trilobit\Nosuchmodule\DI\NosuchmoduleExtension');
 
         $module->createExtension();
+    }
+
+    /**
+     * The message of a built-in module points at src/<Name>/DI, because that
+     * is where the convention puts the class. A described module chose its
+     * own place, and being sent to a directory it never had would be a second
+     * mistake on top of the first.
+     */
+    public function testADescribedModuleWhoseExtensionClassIsMissingIsNotSentToTheConvention(): void
+    {
+        $module = Module::described('hello', self::ROOT, 'addons/hello', 'Example\Hello', 'Example\Hello\NoSuchExtension');
+
+        try {
+            $module->createExtension();
+            self::fail('a missing extension class was accepted');
+        } catch (\RuntimeException $exception) {
+            self::assertStringContainsString('Example\Hello\NoSuchExtension', $exception->getMessage());
+            self::assertStringNotContainsString('/DI', $exception->getMessage());
+            self::assertStringContainsString('descriptor', $exception->getMessage());
+        }
     }
 }

@@ -1,0 +1,2 @@
+parameters:
+    helloIncluded: %module.dir%/Included

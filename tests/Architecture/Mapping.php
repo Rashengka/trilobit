@@ -12,8 +12,8 @@ use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\Driver\AttributeDriver;
 use Nette\DI\Container;
 use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
+use Trilobit\Tests\Modules;
 
 /**
  * The mapping the object-relational mapper ends up with, as a plain list a
@@ -89,12 +89,7 @@ final class Mapping
             return self::$container;
         }
 
-        $root = Bootstrap::rootDirectory();
-        $declared = ModuleList::fromNeon($root . '/config/modules.neon', $root);
-
-        return self::$container = Boot::container(
-            ModuleList::of(array_fill_keys($declared->names(), true), $root),
-        );
+        return self::$container = Boot::container(Modules::allOn());
     }
 
     /**

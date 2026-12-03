@@ -16,6 +16,12 @@ interface ModuleManifestEntry {
     readonly namespace: string;
     /** Relative to the project root, e.g. "src/Shop". */
     readonly directory: string;
+    /** The module's compiler extension, e.g. "Trilobit\\Shop\\DI\\ShopExtension". */
+    readonly extension: string;
+    /** Its configuration file, relative to the project root. */
+    readonly config: string;
+    /** Whether it ships under src/ rather than being described. */
+    readonly builtIn: boolean;
 }
 
 interface ModuleManifest {

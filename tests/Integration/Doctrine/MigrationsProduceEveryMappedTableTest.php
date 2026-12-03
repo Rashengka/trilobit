@@ -8,12 +8,11 @@ use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Mapping\ManyToManyOwningSideMapping;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Bootstrap;
-use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Architecture\Mapping;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Database;
 use Trilobit\Tests\Migrations;
+use Trilobit\Tests\Modules;
 
 /**
  * Every table the mapping names is really made by the migrations.
@@ -51,9 +50,7 @@ final class MigrationsProduceEveryMappedTableTest extends TestCase
     {
         $this->schema = Database::schemaFor(self::class);
 
-        $root = Bootstrap::rootDirectory();
-        $declared = ModuleList::fromNeon($root . '/config/modules.neon', $root)->names();
-        $container = Boot::container(ModuleList::of(array_fill_keys($declared, true), $root));
+        $container = Boot::container(Modules::allOn());
         Migrations::run($container);
 
         self::assertSame(

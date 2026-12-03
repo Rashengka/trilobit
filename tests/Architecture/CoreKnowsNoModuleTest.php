@@ -6,7 +6,7 @@ namespace Trilobit\Tests\Architecture;
 
 use Nette\Utils\FileSystem;
 use PHPUnit\Framework\TestCase;
-use Trilobit\Core\Module\ModuleList;
+use Trilobit\Tests\Modules;
 
 /**
  * Core may not name a module, not even in a comment.
@@ -32,7 +32,7 @@ final class CoreKnowsNoModuleTest extends TestCase
     public function testNoModuleIsNamedAnywhereUnderCore(): void
     {
         $root = $this->root();
-        $names = ModuleList::fromNeon($root . '/config/modules.neon', $root)->names();
+        $names = Modules::declared($root);
 
         self::assertNotSame([], $names, 'with no module declared this test would assert nothing');
         self::assertSame([], $this->mentionsUnder($root . '/src/Core', $names));

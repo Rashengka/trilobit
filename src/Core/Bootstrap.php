@@ -15,6 +15,7 @@ use Trilobit\Core\Config\EditorLinks;
 use Trilobit\Core\Config\Environment;
 use Trilobit\Core\Config\Mode;
 use Trilobit\Core\Config\TracyScrubber;
+use Trilobit\Core\Module\ModuleConfiguration;
 use Trilobit\Core\Module\ModuleList;
 
 /**
@@ -95,7 +96,18 @@ final class Bootstrap
         // mistake worth a word; see the onCompile handler below.
         $misconfiguration = $mode === Mode::Staging ? $gate->misconfiguration() : null;
 
-        $configurator = new Configurator();
+        // The framework's own, with one thing added: the static parameters it
+        // was given, defaults included, readable from outside. The framework
+        // hands every configuration file's includes exactly those, and a
+        // module's file is read here rather than by the framework, so it is
+        // handed them from here; see where ModuleConfiguration loads it.
+        $configurator = new class extends Configurator {
+            /** @return array<string, mixed> */
+            public function staticParameters(): array
+            {
+                return $this->staticParameters;
+            }
+        };
         // The framework registers a mailer of its own the moment nette/mail is
         // installed, and it sends through PHP's mail() - which in a container
         // with no sendmail hands the message to nothing and reports success.
@@ -111,7 +123,7 @@ final class Bootstrap
         TracyScrubber::install();
         $configurator->setTempDirectory($tempDirectory);
 
-        $configurator->addStaticParameters([
+        $parameters = [
             'rootDir' => $root,
             'wwwDir' => $root . '/www',
             // Where the framework looks for presenters. It would otherwise be
@@ -149,7 +161,8 @@ final class Bootstrap
             // that deployment would be handed its old container, compile
             // nothing and say nothing. Only the yes or no; not the secret.
             'debugSecretTooShort' => $misconfiguration !== null,
-        ]);
+        ];
+        $configurator->addStaticParameters($parameters);
         // The environment is deliberately not a parameter. Nothing read it,
         // and the debug bar's container panel prints every parameter as it
         // is, passwords included, with nothing in between that could hide
@@ -160,9 +173,54 @@ final class Bootstrap
         // contributes no file, which is why it ends up with no services, no
         // presenter mapping, no entity mapping and no migration directory
         // without anything having to know its name.
-        foreach ($files as $file) {
+        //
+        // A module's file is read here rather than handed over by path,
+        // because in it `%module.dir%` means that module's directory, and a
+        // parameter cannot mean one thing per file; see ModuleConfiguration.
+        // Which file is a module's is taken from the module, never from the
+        // path: a descriptor may name any file in the module's directory, and
+        // one recognised by its path would turn a shared file of the same path
+        // into a module's wherever it appears. The order is the one
+        // configurationFiles() gives - shared, modules, local - and the hash
+        // above is still taken over those files.
+        //
+        // Read means parsed: every request now parses the enabled modules'
+        // files before the framework looks for a cached container, where they
+        // used to be only hashed. It is cheap for three files, and it grows
+        // with every add-on.
+        foreach (self::sharedFiles($root) as $file) {
             $configurator->addConfig($file);
         }
+
+        $moduleFiles = [];
+        foreach ($modules->enabled() as $module) {
+            // Every static parameter set so far - the framework's defaults
+            // (vendorDir, tempDir, debugMode and the rest) as well as the ones
+            // above - which is what the framework gives any other file. One
+            // added to the configurator after this method returns, as a suite
+            // does, reaches the other files and not these.
+            $configuration = ModuleConfiguration::load($module, $configurator->staticParameters());
+            foreach ($configuration->sections() as $section) {
+                $configurator->addConfig($section);
+            }
+            $moduleFiles = [...$moduleFiles, ...$configuration->files()];
+        }
+
+        foreach (self::localFiles($root) as $file) {
+            $configurator->addConfig($file);
+        }
+
+        // A second safeguard, not the guard. A change to a module's file or to
+        // any file it includes already changes the cache key: the files are
+        // parsed above on every request, and the sections they yield are the
+        // arrays handed over, which are part of the key. This names the same
+        // files to the framework's own freshness check in debug mode, which
+        // compares the modification times of the files a container was
+        // compiled from and otherwise knows only the files handed over by
+        // path - so that check sees them as it sees every other file.
+        $configurator->onCompile[] = static function (Configurator $configurator, Compiler $compiler) use ($moduleFiles): void {
+            $compiler->addDependencies($moduleFiles);
+        };
 
         // onCompile is the documented point at which an extension can be added
         // to a compilation that is already under way, which is what registering
@@ -235,17 +293,26 @@ final class Bootstrap
     {
         $root = $modules->rootDirectory();
 
-        $files = [$root . '/config/common.neon', $root . '/config/services.neon'];
+        $files = self::sharedFiles($root);
         foreach ($modules->enabled() as $module) {
             $files[] = $module->configFile();
         }
 
-        $local = $root . '/config/local.neon';
-        if (is_file($local)) {
-            $files[] = $local;
-        }
+        return [...$files, ...self::localFiles($root)];
+    }
 
-        return $files;
+    /** @return list<string> the files every build loads first: the shared one and the application's own */
+    private static function sharedFiles(string $root): array
+    {
+        return [$root . '/config/common.neon', $root . '/config/services.neon'];
+    }
+
+    /** @return list<string> the machine-local override, when this machine has one; loaded last so that it wins */
+    private static function localFiles(string $root): array
+    {
+        $local = $root . '/config/local.neon';
+
+        return is_file($local) ? [$local] : [];
     }
 
     /**

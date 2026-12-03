@@ -6,6 +6,9 @@
 # mapping below, which is why a link into a switched-off module fails loudly
 # instead of resolving to a blank page.
 #
+# %module.dir% is this module's own directory, wherever it lives; see
+# Trilobit\Core\Module\ModuleConfiguration.
+#
 
 parameters:
     # What the installation says about prices; see
@@ -26,7 +29,7 @@ application:
     # module: the scan is how its presenters become services at all, and the
     # mapping is how a presenter name is turned into one of them.
     scanDirs:
-        - %rootDir%/src/Shop/Presentation
+        - %module.dir%/Presentation
 
     mapping:
         Shop: Trilobit\Shop\Presentation\*\*Presenter
@@ -44,9 +47,9 @@ nettrine.orm:
         default:
             mapping:
                 Shop:
-                    directories: [%rootDir%/src/Shop/Domain]
+                    directories: [%module.dir%/Domain]
                     namespace: Trilobit\Shop\Domain
 
 nettrine.migrations:
     directories:
-        'Trilobit\Shop\Migrations': %rootDir%/src/Shop/Migrations
+        'Trilobit\Shop\Migrations': %module.dir%/Migrations

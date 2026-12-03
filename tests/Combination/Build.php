@@ -38,16 +38,33 @@ final class Build
     private static ?array $withAnAdministration = null;
 
     /**
-     * The modules that can be switched off: every one config/modules.neon
-     * declares, read out of the same file the boot reads, so that a module is
-     * part of every combination the day it is declared. Core is always on and
-     * is not one of them.
+     * The modules that can be switched off: every built-in one
+     * config/modules.neon declares, read out of the same file the boot reads,
+     * so that a module is part of every combination the day it is declared.
+     * Core is always on and is not one of them.
      *
      * @return list<string>
      */
     public static function switchable(?string $rootDirectory = null): array
     {
-        return Modules::declared($rootDirectory);
+        return self::switchableOf(Modules::declaredList($rootDirectory));
+    }
+
+    /**
+     * Of $modules, the ones every combination switches on and off: the
+     * built-in ones. Each of them doubles the number of builds, which is
+     * affordable for the handful that ship in src/ and is not for every
+     * add-on somebody installs beside them. A module that is not built in is
+     * built with it and without it instead; see BudgetTest for the limit.
+     *
+     * @return list<string>
+     */
+    public static function switchableOf(ModuleList $modules): array
+    {
+        return array_values(array_map(
+            static fn(Module $module): string => $module->name,
+            array_filter($modules->modules(), static fn(Module $module): bool => $module->isBuiltIn()),
+        ));
     }
 
     /**

@@ -15,6 +15,7 @@ use Trilobit\Core\Module\ModuleList;
 use Trilobit\Tests\Boot;
 use Trilobit\Tests\Database;
 use Trilobit\Tests\Migrations;
+use Trilobit\Tests\Modules;
 
 /**
  * Switching a module on is a configuration change, not a data migration.
@@ -134,8 +135,6 @@ final class SwitchingAModuleBackOnTest extends TestCase
     /** @return array<string, bool> */
     private function everyModule(): array
     {
-        $root = Bootstrap::rootDirectory();
-
-        return array_fill_keys(ModuleList::fromNeon($root . '/config/modules.neon', $root)->names(), true);
+        return Modules::allOn()->all();
     }
 }
