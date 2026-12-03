@@ -6,13 +6,16 @@
 # mapping below, which is why a link into a switched-off module fails loudly
 # instead of resolving to a blank page.
 #
+# %module.dir% is this module's own directory, wherever it lives; see
+# Trilobit\Core\Module\ModuleConfiguration.
+#
 
 application:
     # Both halves are needed and both are absent from a build without this
     # module: the scan is how its presenters become services at all, and the
     # mapping is how a presenter name is turned into one of them.
     scanDirs:
-        - %rootDir%/src/Crm/Presentation
+        - %module.dir%/Presentation
 
     mapping:
         Crm: Trilobit\Crm\Presentation\*\*Presenter
@@ -30,9 +33,9 @@ nettrine.orm:
         default:
             mapping:
                 Crm:
-                    directories: [%rootDir%/src/Crm/Domain]
+                    directories: [%module.dir%/Domain]
                     namespace: Trilobit\Crm\Domain
 
 nettrine.migrations:
     directories:
-        'Trilobit\Crm\Migrations': %rootDir%/src/Crm/Migrations
+        'Trilobit\Crm\Migrations': %module.dir%/Migrations

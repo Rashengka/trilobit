@@ -1,0 +1,17 @@
+#
+# The configuration of an invented module, for
+# tests/Integration/Module/ModuleDirectoryPlaceholderTest. Every value naming
+# the module's directory does so through the placeholder, in a value, in a list
+# and in a key, and the included file does the same.
+#
+
+includes:
+    - included.neon
+
+parameters:
+    hello:
+        presentation: %module.dir%/Presentation
+        directories: [%module.dir%/One, %module.dir%/Two]
+        byDirectory:
+            '%module.dir%/Migrations': Example\Hello\Migrations
+        untouched: 42

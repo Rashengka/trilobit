@@ -15,6 +15,7 @@ use Trilobit\Core\Config\EditorLinks;
 use Trilobit\Core\Config\Environment;
 use Trilobit\Core\Config\Mode;
 use Trilobit\Core\Config\TracyScrubber;
+use Trilobit\Core\Module\ModuleConfiguration;
 use Trilobit\Core\Module\ModuleList;
 
 /**
@@ -111,7 +112,7 @@ final class Bootstrap
         TracyScrubber::install();
         $configurator->setTempDirectory($tempDirectory);
 
-        $configurator->addStaticParameters([
+        $parameters = [
             'rootDir' => $root,
             'wwwDir' => $root . '/www',
             // Where the framework looks for presenters. It would otherwise be
@@ -149,7 +150,8 @@ final class Bootstrap
             // that deployment would be handed its old container, compile
             // nothing and say nothing. Only the yes or no; not the secret.
             'debugSecretTooShort' => $misconfiguration !== null,
-        ]);
+        ];
+        $configurator->addStaticParameters($parameters);
         // The environment is deliberately not a parameter. Nothing read it,
         // and the debug bar's container panel prints every parameter as it
         // is, passwords included, with nothing in between that could hide
@@ -160,9 +162,36 @@ final class Bootstrap
         // contributes no file, which is why it ends up with no services, no
         // presenter mapping, no entity mapping and no migration directory
         // without anything having to know its name.
-        foreach ($files as $file) {
-            $configurator->addConfig($file);
+        //
+        // A module's file is read here rather than handed over by path,
+        // because in it `%module.dir%` means that module's directory, and a
+        // parameter cannot mean one thing per file; see ModuleConfiguration.
+        // Being handed an array, the framework does not know which files it
+        // came from, so they are told to the compiler below - a container
+        // compiled in debug mode is compiled again when one of them changes,
+        // as it is when any other configuration file does.
+        $modulesByFile = [];
+        foreach ($modules->enabled() as $module) {
+            $modulesByFile[$module->configFile()] = $module;
         }
+
+        $moduleFiles = [];
+        foreach ($files as $file) {
+            if (!isset($modulesByFile[$file])) {
+                $configurator->addConfig($file);
+                continue;
+            }
+
+            $configuration = ModuleConfiguration::load($modulesByFile[$file], $parameters);
+            foreach ($configuration->sections() as $section) {
+                $configurator->addConfig($section);
+            }
+            $moduleFiles = [...$moduleFiles, ...$configuration->files()];
+        }
+
+        $configurator->onCompile[] = static function (Configurator $configurator, Compiler $compiler) use ($moduleFiles): void {
+            $compiler->addDependencies($moduleFiles);
+        };
 
         // onCompile is the documented point at which an extension can be added
         // to a compilation that is already under way, which is what registering
